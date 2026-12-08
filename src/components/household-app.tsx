@@ -74,13 +74,17 @@ type Draft = {
 type OpenBalance = { currency: string; mine: number };
 
 const fieldClass =
-  "h-12 rounded-lg border-border bg-[var(--field)] px-3 text-base shadow-[inset_0_2px_3px_rgba(0,0,0,0.22)] md:text-base";
-const inkClass =
-  "h-12 rounded-full bg-primary px-6 text-base text-primary-foreground shadow-[0_2px_2px_rgba(0,0,0,0.13)] hover:bg-primary/90";
-const paperClass =
-  "h-12 rounded-full border-border bg-card px-5 text-base text-foreground shadow-[0_2px_2px_rgba(0,0,0,0.13)] hover:bg-card";
+  "h-12 rounded-[8px] border border-[var(--field-border)] bg-[var(--field)] px-3 text-base font-medium leading-5 text-foreground shadow-[var(--shadow-inset)] md:text-base";
+const buttonClass =
+  "welm-rim h-12 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! px-6 text-sm! font-medium text-foreground! shadow-[var(--shadow-button)] hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! disabled:shadow-none";
+const iconButtonClass =
+  "welm-rim size-12 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! text-foreground! shadow-[var(--shadow-button)] hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! disabled:shadow-none";
+const fabClass =
+  "welm-rim welm-floating size-12 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! text-foreground! shadow-[var(--shadow-heavy)] hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]!";
+const cardClass =
+  "welm-rim welm-faint rounded-[16px] border border-[var(--card-border)]! bg-card shadow-[var(--shadow-button)] dark:shadow-none";
 const sheetClass =
-  "top-auto bottom-0 left-0 flex max-h-[min(92dvh,760px)] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-t-[32px] rounded-b-none p-5 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px]";
+  "welm-rim welm-faint welm-sheet top-auto bottom-0 left-0 flex max-h-[min(92dvh,760px)] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-t-[32px] rounded-b-none border border-[var(--card-border)] bg-card p-5 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px]";
 
 const themeListeners = new Set<() => void>();
 
@@ -240,7 +244,7 @@ export function HouseholdApp() {
 function LoadingState() {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto pb-8" aria-live="polite">
-      <p className="font-heading text-[28px] leading-9 font-bold">Opening the tab…</p>
+      <p className="font-heading text-[28px] leading-[34px] font-bold">Opening the tab…</p>
     </div>
   );
 }
@@ -248,11 +252,11 @@ function LoadingState() {
 function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto pb-8">
-      <h1 className="font-heading text-[28px] leading-9 font-bold">The tab didn’t load</h1>
-      <p className="text-base leading-6 text-muted-foreground">
+      <h1 className="font-heading text-[28px] leading-[34px] font-bold">The tab didn’t load</h1>
+      <p className="text-base leading-[22px] font-normal text-muted-foreground">
         Check the connection and try again. Your expenses are still saved.
       </p>
-      <Button className={inkClass} onClick={onRetry}>
+      <Button className={buttonClass} onClick={onRetry}>
         Try again
       </Button>
     </div>
@@ -266,7 +270,7 @@ function Wordmark({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () =>
       <Button
         variant="outline"
         size="icon"
-        className="size-10 rounded-full border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+        className={iconButtonClass}
         onClick={onToggleTheme}
         aria-label={dark ? "Switch to light" : "Switch to dark"}
       >
@@ -310,8 +314,8 @@ function SetupScreen({
   return (
     <form className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onSubmit={onSubmit}>
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
-      <h1 className="font-heading text-[28px] leading-9 font-bold">Start the household</h1>
-      <p className="mt-2 text-base leading-6 text-muted-foreground">
+      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Start the household</h1>
+      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
         Two names and one shared password. Each expense can be in its own currency.
       </p>
       <div className="mt-8 flex flex-col gap-4">
@@ -331,7 +335,7 @@ function SetupScreen({
           {error}
         </p>
       ) : null}
-      <Button className={`${inkClass} mt-8`} type="submit" disabled={busy}>
+      <Button className={`${buttonClass} mt-8`} type="submit" disabled={busy}>
         {busy ? "Creating…" : "Create the tab"}
       </Button>
     </form>
@@ -373,8 +377,8 @@ function LoginScreen({
   return (
     <form className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onSubmit={onSubmit}>
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
-      <h1 className="font-heading text-[28px] leading-9 font-bold">Who’s adding?</h1>
-      <p className="mt-2 text-base leading-6 text-muted-foreground">Pick your name, then the password you share.</p>
+      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Who’s adding?</h1>
+      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">Pick your name, then the password you share.</p>
       <div className="mt-8 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Who you are">
         {people.map((person) => {
           const selected = person.id === personId;
@@ -385,8 +389,10 @@ function LoginScreen({
               role="radio"
               aria-checked={selected}
               onClick={() => setPersonId(person.id)}
-              className={`h-16 rounded-2xl border px-3 text-base font-medium shadow-[0_2px_2px_rgba(0,0,0,0.13)] ${
-                selected ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-card text-foreground"
+              className={`welm-rim h-16 rounded-[16px] border px-3 text-base font-medium shadow-[var(--shadow-button)] dark:shadow-none ${
+                selected
+                  ? "welm-selected border-[var(--border-strong)] bg-[var(--button-fill)] text-foreground"
+                  : "border-[var(--button-border)] bg-[var(--button-fill)] text-muted-foreground"
               }`}
             >
               {person.name}
@@ -402,7 +408,7 @@ function LoginScreen({
           {error}
         </p>
       ) : null}
-      <Button className={`${inkClass} mt-8`} type="submit" disabled={busy || !personId}>
+      <Button className={`${buttonClass} mt-8`} type="submit" disabled={busy || !personId}>
         {busy ? "Opening…" : "Open the tab"}
       </Button>
     </form>
@@ -447,7 +453,7 @@ function LedgerScreen({
           <Button
             variant="outline"
             size="icon"
-            className="size-10 rounded-full border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+            className={iconButtonClass}
             onClick={onToggleTheme}
             aria-label={dark ? "Switch to light" : "Switch to dark"}
           >
@@ -459,16 +465,16 @@ function LedgerScreen({
         </div>
       </header>
 
-      <section className="rounded-2xl border border-border bg-card p-5 shadow-[0_2px_2px_rgba(0,0,0,0.13)]">
+      <section className={`${cardClass} p-5`}>
         {lines.length === 0 ? (
           <>
             <p className="text-sm font-medium text-muted-foreground">Between you</p>
-            <p className="font-heading mt-1 text-[28px] leading-9 font-semibold">You’re even.</p>
+            <p className="font-heading mt-1 text-[38px] leading-[46px] font-semibold tracking-[-0.76px]">You’re even.</p>
           </>
         ) : (
           <div className="flex flex-col gap-2">
             {lines.map((line) => (
-              <p key={`${line.lead}-${line.money}`} className="font-heading text-[21px] leading-7 font-semibold">
+              <p key={`${line.lead}-${line.money}`} className="font-heading text-[21px] leading-[26px] font-bold">
                 {line.lead} <span className="whitespace-nowrap">{line.money}.</span>
               </p>
             ))}
@@ -476,7 +482,7 @@ function LedgerScreen({
         )}
         <Button
           variant="outline"
-          className={`${paperClass} mt-4`}
+          className={`${buttonClass} mt-4`}
           onClick={() => setSettleOpen(true)}
         >
           Settle up
@@ -488,7 +494,7 @@ function LedgerScreen({
         <Button
           variant="outline"
           size="icon"
-          className="size-10 rounded-full border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+          className={iconButtonClass}
           aria-expanded={searching}
           aria-label={searching ? "Hide search" : "Search transactions"}
           onClick={() => {
@@ -513,18 +519,18 @@ function LedgerScreen({
       <section className="flex flex-col pb-2">
         {ledger.expenses.length === 0 && ledger.settlements.length === 0 ? (
           <div className="flex flex-col items-start gap-3 py-6">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-foreground">
+            <span className="flex size-12 items-center justify-center rounded-[16px] bg-muted text-foreground">
               <Receipt />
             </span>
             <h2 className="font-heading text-[21px] leading-[26px] font-bold">Nothing shared yet</h2>
-            <p className="text-base leading-6 text-muted-foreground">
+            <p className="text-base leading-[22px] font-normal text-muted-foreground">
               Add the groceries, the dinner, the train. The balance updates in whatever currency you paid.
             </p>
           </div>
         ) : activity.length === 0 ? (
           <p className="py-6 text-base text-muted-foreground">Nothing matches “{query.trim()}”.</p>
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.08)]">
+          <div className={`${cardClass} overflow-hidden`}>
             {activity.map((item, index) => (
               <TransactionRow
                 key={item.key}
@@ -547,14 +553,14 @@ function LedgerScreen({
           variant="outline"
           size="icon"
           disabled
-          className="size-12 rounded-full border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+          className={iconButtonClass}
           aria-label="More controls"
         >
           <Menu />
         </Button>
         <Button
           size="icon"
-          className="size-12 rounded-full bg-primary text-primary-foreground shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+          className={fabClass}
           aria-label="Add expense"
           onClick={() => setDraft(blankDraft(ledger.me.id))}
         >
@@ -679,12 +685,12 @@ function TransactionRow({
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full items-center gap-3 px-4 py-3 text-left ${divided ? "border-b border-border" : ""}`}
+      className={`flex w-full items-center gap-3 px-4 py-3 text-left active:opacity-70 dark:active:opacity-65 ${divided ? "border-b border-[var(--divider)]" : ""}`}
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-sm text-muted-foreground">{dayLabel(item.date)}</span>
-        <span className="block truncate text-base font-medium">{title}</span>
-        <span className="block truncate text-sm text-muted-foreground">{detail}</span>
+        <span className="block text-sm leading-[18px] font-medium text-muted-foreground">{dayLabel(item.date)}</span>
+        <span className="block truncate text-[18px] leading-6 font-medium">{title}</span>
+        <span className="block truncate text-sm leading-[18px] font-medium text-muted-foreground">{detail}</span>
       </span>
       <span className="shrink-0 text-base font-medium tabular-nums">{formatSigned(effect, currency)}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
@@ -825,8 +831,10 @@ function ExpenseSheet({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setForm({ ...form, paidBy: person.id })}
-                    className={`h-11 rounded-full border px-2 text-sm font-medium ${
-                      selected ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground"
+                    className={`welm-rim h-11 rounded-full border px-2 text-sm font-medium shadow-[var(--shadow-button)] dark:shadow-none ${
+                      selected
+                        ? "welm-selected border-[var(--border-strong)] bg-[var(--button-fill)] text-foreground"
+                        : "border-[var(--button-border)] bg-[var(--button-fill)] text-muted-foreground"
                     }`}
                   >
                     {person.name}
@@ -874,14 +882,14 @@ function ExpenseSheet({
             <p className="text-sm text-muted-foreground">{currencyName(form.currency)}</p>
           </div>
           {first && second ? (
-            <div className="rounded-2xl border border-border bg-card p-3">
+            <div className={`${cardClass} p-3`}>
               <p className="text-sm font-medium">Split</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {[first, second].map((person, index) => {
                   const percent = index === 0 ? form.percent : 100 - form.percent;
                   const share = split?.[index]?.shareCents;
                   return (
-                    <div key={person.id} className="rounded-2xl bg-muted px-3 py-2">
+                    <div key={person.id} className="rounded-[8px] bg-[var(--field)] px-3 py-2">
                       <p className="truncate text-sm text-muted-foreground">{person.name}</p>
                       <p className="mt-1 text-base font-medium">{percent}%</p>
                       <p className="text-sm tabular-nums">
@@ -930,7 +938,7 @@ function ExpenseSheet({
                   {confirming ? (busy ? "Removing…" : "Delete") : "Delete"}
                 </Button>
               ) : null}
-              <Button className={`${inkClass} flex-1`} type="submit" disabled={busy}>
+              <Button className={`${buttonClass} flex-1`} type="submit" disabled={busy}>
                 {busy ? "Saving…" : "Save"}
               </Button>
             </div>
@@ -1031,7 +1039,7 @@ function SettleSheet({
                 inputMode={minorExponent(current.currency) === 0 ? "numeric" : "decimal"}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                className={`${fieldClass} h-16 text-center font-heading text-[32px] font-semibold`}
+                className={`${fieldClass} h-16 text-center font-heading text-[38px] leading-[46px] font-semibold tracking-[-0.76px]`}
               />
             </div>
             {error ? (
@@ -1039,12 +1047,12 @@ function SettleSheet({
                 {error}
               </p>
             ) : null}
-            <Button className={inkClass} type="submit" disabled={busy}>
+            <Button className={buttonClass} type="submit" disabled={busy}>
               {busy ? "Saving…" : "Record payment"}
             </Button>
           </form>
         ) : (
-          <Button className={inkClass} type="button" onClick={onClose}>
+          <Button className={buttonClass} type="button" onClick={onClose}>
             Close
           </Button>
         )}
@@ -1090,7 +1098,7 @@ function PaymentSheet({
             {dayLabel(settlement.settledOn)}. {from} paid {to}.
           </DialogDescription>
         </DialogHeader>
-        <p className="font-heading text-[32px] leading-10 font-semibold">
+        <p className="font-heading text-[38px] leading-[46px] font-semibold tracking-[-0.76px]">
           {formatMoney(settlement.amountCents, settlement.currency)} {settlement.currency}
         </p>
         {error ? (

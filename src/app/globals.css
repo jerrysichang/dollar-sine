@@ -63,13 +63,26 @@
   --muted-foreground: #433f3c;
   --accent: #e6e2df;
   --accent-foreground: #121110;
-  --destructive: #dc2626;
+  --destructive: #ef4444;
   --border: #cdc8c4;
+  --card-border: #cdc8c4;
+  --divider: #cdc8c4;
+  --border-strong: #121110;
+  --button-fill: #fefdfb;
+  --button-border: #cdc8c4;
+  --button-press: #e6e2df;
   --input: #e6e2df;
   --ring: #121110;
   --field: #e6e2df;
+  --field-border: #cdc8c4;
+  --highlight-peak: #7b756f;
+  --highlight-rest: #5f5a56;
+  --shadow-button: 0 2px 2px rgba(0, 0, 0, 0.13);
+  --shadow-heavy: 0 8px 11px rgba(0, 0, 0, 0.32);
+  --shadow-inset: inset 0 2px 3px 1px rgba(0, 0, 0, 0.28);
+  --overlay: rgba(0, 0, 0, 0.4);
   --blue: #3b82f6;
-  --success: #16a34a;
+  --success: #22c55e;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -102,10 +115,23 @@
   --accent: #2c2927;
   --accent-foreground: #fefdfb;
   --destructive: #f87171;
-  --border: #5f5a56;
+  --border: #ada7a2;
+  --card-border: transparent;
+  --divider: #5f5a56;
+  --border-strong: #7b756f;
+  --button-fill: #433f3c;
+  --button-border: transparent;
+  --button-press: #2c2927;
   --input: #080706;
   --ring: #ada7a2;
   --field: #080706;
+  --field-border: #5f5a56;
+  --highlight-peak: #7b756f;
+  --highlight-rest: #5f5a56;
+  --shadow-button: 0 2px 3px rgba(0, 0, 0, 0.45);
+  --shadow-heavy: 0 6px 14px rgba(0, 0, 0, 0.56);
+  --shadow-inset: inset 0 2px 3px 1px rgba(0, 0, 0, 0.55);
+  --overlay: rgba(0, 0, 0, 0.6);
   --blue: #60a5fa;
   --success: #4ade80;
   --chart-1: oklch(0.87 0 0);
@@ -145,4 +171,62 @@
     width: 0;
     height: 0;
   }
+}
+
+/* Welm's thin stroke is 0.5pt. A CSS border snaps to 1px, which reads as a
+   lighter outline, so the hairline is an inset shadow. In the dark the top
+   edge picks up a brighter rim and falls back to the button border. The peak
+   is set on the control so a button inside a card keeps its own rim. */
+.welm-rim {
+  position: relative;
+  border-width: 0 !important;
+  box-shadow: inset 0 0 0 0.5px var(--button-border), var(--shadow-button);
+  --rim-peak: var(--highlight-peak);
+}
+.welm-faint {
+  --rim-peak: #6e6964;
+  box-shadow: inset 0 0 0 0.5px var(--card-border), var(--shadow-button);
+}
+.welm-floating {
+  --rim-peak: #cdc8c4;
+  box-shadow: inset 0 0 0 0.5px var(--button-border), var(--shadow-heavy);
+}
+.welm-sheet {
+  box-shadow: inset 0 0 0 0.5px var(--card-border);
+}
+.welm-selected {
+  border-width: 1px !important;
+  box-shadow: var(--shadow-button);
+}
+.welm-rim:disabled {
+  box-shadow: none;
+}
+.dark .welm-rim {
+  box-shadow: inset 0 0 0 0.5px var(--highlight-rest), var(--shadow-button);
+}
+.dark .welm-faint {
+  box-shadow: inset 0 0 0 0.5px var(--highlight-rest);
+}
+.dark .welm-floating {
+  box-shadow: inset 0 0 0 0.5px var(--highlight-rest), var(--shadow-heavy);
+}
+.dark .welm-sheet {
+  box-shadow: inset 0 0 0 0.5px var(--highlight-rest);
+}
+.dark .welm-selected {
+  box-shadow: var(--shadow-button);
+}
+.dark .welm-rim::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px var(--rim-peak);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#fff 0%, transparent 36%);
+  mask-image: linear-gradient(#fff 0%, transparent 36%);
+}
+.dark .welm-rim:disabled::before,
+.dark .welm-selected::before {
+  content: none;
 }
