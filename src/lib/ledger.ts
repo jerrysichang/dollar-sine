@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { hashToken, SESSION_COOKIE } from "./auth";
 import { sql, transaction, type Query } from "./db";
-import { computeBalances, type Share } from "./split";
+import { computeBalancesByCurrency, type Share } from "./split";
 
 export type Person = { id: string; name: string; sortOrder: number };
 
@@ -16,6 +16,7 @@ type ExpenseRow = {
   id: string;
   description: string;
   amount_cents: number;
+  currency: string;
   paid_by: string;
   category: string;
   spent_on: string;
@@ -28,6 +29,7 @@ type SettlementRow = {
   from_person: string;
   to_person: string;
   amount_cents: number;
+  currency: string;
   settled_on: string;
   note: string | null;
   created_at: Date | string;
@@ -85,20 +87,20 @@ export async function loadLedger(me: Person) {
     listPeople(),
     getHousehold(),
     sql<ExpenseRow>(
-      `select id, description, amount_cents, paid_by, category, spent_on, note, created_at
+      `select id, description, amount_cents, currency, paid_by, category, spent_on, note, created_at
        from expenses
        order by spent_on desc, created_at desc
        limit 400`,
     ),
     sql<ShareRow>("select expense_id, person_id, share_cents from shares"),
     sql<SettlementRow>(
-      `select id, from_person, to_person, amount_cents, settled_on, note, created_at
+      `select id, from_person, to_person, amount_cents, currency, settled_on, note, created_at
        from settlements
        order by settled_on desc, created_at desc
        limit 400`,
     ),
-    sql<{ from_person: string; to_person: string; amount_cents: number }>(
-      "select from_person, to_person, amount_cents from settlements",
+    sql<{ from_person: string; to_person: string; amount_cents: number; currency: string }>(
+      "select from_person, to_person, amount_cents, currency from settlements",
     ),
   ]);
 
@@ -113,6 +115,7 @@ export async function loadLedger(me: Person) {
     id: expense.id,
     description: expense.description,
     amountCents: Number(expense.amount_cents),
+    currency: expense.currency,
     paidBy: expense.paid_by,
     category: expense.category,
     spentOn: String(expense.spent_on).slice(0, 10),
@@ -126,25 +129,31 @@ export async function loadLedger(me: Person) {
     fromPerson: settlement.from_person,
     toPerson: settlement.to_person,
     amountCents: Number(settlement.amount_cents),
+    currency: settlement.currency,
     settledOn: String(settlement.settled_on).slice(0, 10),
     note: settlement.note,
     createdAt: asIso(settlement.created_at),
   }));
 
-  const allExpenseRows = await sql<{ paid_by: string; amount_cents: number; id: string }>(
-    "select id, paid_by, amount_cents from expenses",
-  );
-  const balances = computeBalances(
+  const allExpenseRows = await sql<{
+    paid_by: string;
+    amount_cents: number;
+    currency: string;
+    id: string;
+  }>("select id, paid_by, amount_cents, currency from expenses");
+  const balances = computeBalancesByCurrency(
     people.map((person) => person.id),
     allExpenseRows.map((expense) => ({
       paidBy: expense.paid_by,
       amountCents: Number(expense.amount_cents),
+      currency: expense.currency,
       shares: sharesByExpense.get(expense.id) ?? [],
     })),
     balanceSettlements.map((settlement) => ({
       fromPerson: settlement.from_person,
       toPerson: settlement.to_person,
       amountCents: Number(settlement.amount_cents),
+      currency: settlement.currency,
     })),
   );
 

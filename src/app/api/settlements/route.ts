@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { sql } from "@/lib/db";
 import { fail, json, logServerError, readJson, rejectsCrossSiteWrite } from "@/lib/http";
 import { currentPerson, listPeople, loadLedger } from "@/lib/ledger";
-import { dateInRange, MAX_CENTS } from "@/lib/money";
+import { dateInRange, isCurrency, MAX_MAJOR, minorExponent } from "@/lib/money";
 
 export async function POST(request: NextRequest) {
   if (rejectsCrossSiteWrite(request)) return fail("That request was refused.", 403);
@@ -13,21 +13,24 @@ export async function POST(request: NextRequest) {
 
     const body = await readJson(request);
     if (!body || typeof body !== "object") return fail("That payment is incomplete.", 400);
-    const input = body as { amountCents?: unknown; settledOn?: unknown; note?: unknown };
-    const amountCents = input.amountCents;
+    const input = body as { amountMinor?: unknown; currency?: unknown; settledOn?: unknown };
+    const amountMinor = input.amountMinor;
+    const currency = typeof input.currency === "string" ? input.currency : "";
     const settledOn = typeof input.settledOn === "string" ? input.settledOn : "";
-    const note = typeof input.note === "string" ? input.note.trim() : "";
 
-    if (typeof amountCents !== "number" || !Number.isInteger(amountCents) || amountCents <= 0 || amountCents > MAX_CENTS) {
+    if (!isCurrency(currency)) return fail("Choose a currency.", 400);
+    if (typeof amountMinor !== "number" || !Number.isInteger(amountMinor) || amountMinor <= 0) {
       return fail("Enter how much was paid.", 400);
     }
+    if (amountMinor / 10 ** minorExponent(currency) > MAX_MAJOR) {
+      return fail("Enter an amount up to 250,000.", 400);
+    }
     if (!dateInRange(settledOn)) return fail("Choose a real date.", 400);
-    if (note.length > 200) return fail("Keep the note under 200 characters.", 400);
 
     const ledger = await loadLedger(me);
-    const mine = ledger.balances[me.id] ?? 0;
-    if (mine === 0) return fail("You're already settled.", 400);
-    if (amountCents > Math.abs(mine)) return fail("That's more than the balance.", 400);
+    const mine = ledger.balances[currency]?.[me.id] ?? 0;
+    if (mine === 0) return fail("Nothing to settle in that currency.", 400);
+    if (amountMinor > Math.abs(mine)) return fail("That's more than the balance.", 400);
 
     const people = await listPeople();
     const other = people.find((person) => person.id !== me.id);
@@ -38,9 +41,9 @@ export async function POST(request: NextRequest) {
     const id = randomUUID();
     await sql(
       `insert into settlements
-       (id, from_person, to_person, amount_cents, settled_on, note, created_by)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, fromPerson, toPerson, amountCents, settledOn, note || null, me.id],
+       (id, from_person, to_person, amount_cents, currency, settled_on, note, created_by)
+       values ($1, $2, $3, $4, $5, $6, null, $7)`,
+      [id, fromPerson, toPerson, amountMinor, currency, settledOn, me.id],
     );
     return json({ id }, 201);
   } catch (error) {

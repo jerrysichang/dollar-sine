@@ -1,23 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
-import {
-  Car,
-  Heart,
-  Home,
-  Moon,
-  Plane,
-  Plus,
-  Receipt,
-  ShoppingBasket,
-  Sofa,
-  Sun,
-  Ticket,
-  Trash2,
-  Utensils,
-  Zap,
-  Circle,
-} from "lucide-react";
+import { ChevronRight, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,15 +13,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  CATEGORIES,
   CURRENCIES,
+  currencyName,
   formatMoney,
-  parseCents,
+  formatSigned,
+  isCurrency,
+  minorExponent,
+  minorToInput,
+  parseMinor,
   todayIso,
-  type Category,
   type Currency,
 } from "@/lib/money";
-import { inferMode, type SplitMode } from "@/lib/split";
+import { expenseEffect, settlementEffect, sharesFromPercent } from "@/lib/split";
 
 type Person = { id: string; name: string; sortOrder: number };
 type Share = { personId: string; shareCents: number };
@@ -45,10 +32,9 @@ type Expense = {
   id: string;
   description: string;
   amountCents: number;
+  currency: string;
   paidBy: string;
-  category: string;
   spentOn: string;
-  note: string | null;
   createdAt: string;
   shares: Share[];
 };
@@ -57,36 +43,35 @@ type Settlement = {
   fromPerson: string;
   toPerson: string;
   amountCents: number;
+  currency: string;
   settledOn: string;
-  note: string | null;
   createdAt: string;
 };
 type Ledger = {
   me: Person;
   people: Person[];
-  currency: string;
   expenses: Expense[];
   settlements: Settlement[];
-  balances: Record<string, number>;
+  balances: Record<string, Record<string, number>>;
 };
 type Session =
   | { status: "loading" }
   | { status: "error" }
   | { status: "setup" }
-  | { status: "login"; people: Person[]; currency: string }
+  | { status: "login"; people: Person[] }
   | { status: "ready"; ledger: Ledger };
 
 type Draft = {
   id?: string;
   description: string;
   amount: string;
+  currency: Currency;
   paidBy: string;
-  mode: SplitMode;
-  otherShare: string;
-  category: Category;
+  percent: number;
   spentOn: string;
-  note: string;
 };
+
+type OpenBalance = { currency: string; mine: number };
 
 const fieldClass =
   "h-12 rounded-lg border-border bg-[var(--field)] px-3 text-base shadow-[inset_0_2px_3px_rgba(0,0,0,0.22)] md:text-base";
@@ -95,20 +80,7 @@ const inkClass =
 const paperClass =
   "h-12 rounded-full border-border bg-card px-5 text-base text-foreground shadow-[0_2px_2px_rgba(0,0,0,0.13)] hover:bg-card";
 const sheetClass =
-  "top-auto bottom-0 left-0 max-h-[min(92dvh,760px)] w-full max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-t-[32px] rounded-b-none p-5 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px]";
-
-const categoryIcon: Record<string, typeof Receipt> = {
-  Groceries: ShoppingBasket,
-  Dining: Utensils,
-  Rent: Home,
-  Utilities: Zap,
-  Transport: Car,
-  Travel: Plane,
-  Household: Sofa,
-  Health: Heart,
-  Fun: Ticket,
-  Other: Circle,
-};
+  "top-auto bottom-0 left-0 flex max-h-[min(92dvh,760px)] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-t-[32px] rounded-b-none p-5 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px]";
 
 const themeListeners = new Set<() => void>();
 
@@ -138,35 +110,62 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-function centsToInput(cents: number): string {
-  return (cents / 100).toFixed(2);
+function dayLabel(iso: string): string {
+  const date = new Date(`${iso}T12:00:00`);
+  const month = date.toLocaleDateString("en-GB", { month: "short" });
+  return `${date.getDate()} ${month} ${date.getFullYear()}`;
 }
 
-function shortDate(iso: string): string {
-  return new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function monthLabel(iso: string): string {
-  return new Date(`${iso.slice(0, 7)}-02T12:00:00`).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+function orderedPeople(people: Person[]): Person[] {
+  return [...people].sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 function blankDraft(paidBy: string): Draft {
   return {
     description: "",
     amount: "",
+    currency: "USD",
     paidBy,
-    mode: "even",
-    otherShare: "",
-    category: "Groceries",
+    percent: 50,
     spentOn: todayIso(),
-    note: "",
   };
+}
+
+function draftFrom(expense: Expense, people: Person[]): Draft {
+  const first = orderedPeople(people)[0];
+  const share = expense.shares.find((item) => item.personId === first?.id)?.shareCents ?? 0;
+  const percent = expense.amountCents === 0 ? 50 : Math.round((share * 100) / expense.amountCents);
+  const currency = isCurrency(expense.currency) ? expense.currency : "USD";
+  return {
+    id: expense.id,
+    description: expense.description,
+    amount: minorToInput(expense.amountCents, currency),
+    currency,
+    paidBy: expense.paidBy,
+    percent: Math.max(0, Math.min(100, percent)),
+    spentOn: expense.spentOn,
+  };
+}
+
+function openBalances(ledger: Ledger): OpenBalance[] {
+  return Object.entries(ledger.balances)
+    .map(([currency, byPerson]) => ({ currency, mine: byPerson[ledger.me.id] ?? 0 }))
+    .filter((row) => row.mine !== 0)
+    .sort((a, b) => {
+      const aMajor = Math.abs(a.mine) / 10 ** minorExponent(a.currency);
+      const bMajor = Math.abs(b.mine) / 10 ** minorExponent(b.currency);
+      return bMajor - aMajor;
+    });
+}
+
+function balanceParts(ledger: Ledger): { lead: string; money: string }[] {
+  const other = ledger.people.find((person) => person.id !== ledger.me.id);
+  const otherName = other?.name ?? "them";
+  return openBalances(ledger).map((row) => {
+    const money = `${formatMoney(Math.abs(row.mine), row.currency)} ${row.currency}`;
+    if (row.mine < 0) return { lead: `You owe ${otherName}`, money };
+    return { lead: `${otherName} owes you`, money };
+  });
 }
 
 export function HouseholdApp() {
@@ -175,22 +174,13 @@ export function HouseholdApp() {
 
   const loadSession = useCallback(async () => {
     try {
-      const data = await api<{
-        setup: boolean;
-        people?: Person[];
-        currency?: string;
-        me?: Person | null;
-      }>("/api/session");
+      const data = await api<{ setup: boolean; people?: Person[]; me?: Person | null }>("/api/session");
       if (!data.setup) {
         setSession({ status: "setup" });
         return;
       }
       if (!data.me) {
-        setSession({
-          status: "login",
-          people: data.people ?? [],
-          currency: data.currency ?? "USD",
-        });
+        setSession({ status: "login", people: data.people ?? [] });
         return;
       }
       const ledger = await api<Ledger>("/api/ledger");
@@ -202,12 +192,7 @@ export function HouseholdApp() {
 
   useEffect(() => {
     let cancelled = false;
-    api<{
-      setup: boolean;
-      people?: Person[];
-      currency?: string;
-      me?: Person | null;
-    }>("/api/session")
+    api<{ setup: boolean; people?: Person[]; me?: Person | null }>("/api/session")
       .then(async (data) => {
         if (cancelled) return;
         if (!data.setup) {
@@ -215,11 +200,7 @@ export function HouseholdApp() {
           return;
         }
         if (!data.me) {
-          setSession({
-            status: "login",
-            people: data.people ?? [],
-            currency: data.currency ?? "USD",
-          });
+          setSession({ status: "login", people: data.people ?? [] });
           return;
         }
         const ledger = await api<Ledger>("/api/ledger");
@@ -234,19 +215,14 @@ export function HouseholdApp() {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden px-4 pt-[max(1rem,env(safe-area-inset-top))]">
       {session.status === "loading" ? <LoadingState /> : null}
       {session.status === "error" ? <ErrorState onRetry={() => void loadSession()} /> : null}
       {session.status === "setup" ? (
         <SetupScreen dark={dark} onToggleTheme={toggleThemeStore} onReady={() => void loadSession()} />
       ) : null}
       {session.status === "login" ? (
-        <LoginScreen
-          people={session.people}
-          dark={dark}
-          onToggleTheme={toggleThemeStore}
-          onReady={() => void loadSession()}
-        />
+        <LoginScreen people={session.people} dark={dark} onToggleTheme={toggleThemeStore} onReady={() => void loadSession()} />
       ) : null}
       {session.status === "ready" ? (
         <LedgerScreen
@@ -254,13 +230,7 @@ export function HouseholdApp() {
           dark={dark}
           onToggleTheme={toggleThemeStore}
           onChange={() => void loadSession()}
-          onSignedOut={() =>
-            setSession({
-              status: "login",
-              people: session.ledger.people,
-              currency: session.ledger.currency,
-            })
-          }
+          onSignedOut={() => setSession({ status: "login", people: session.ledger.people })}
         />
       ) : null}
     </div>
@@ -269,7 +239,7 @@ export function HouseholdApp() {
 
 function LoadingState() {
   return (
-    <div className="flex flex-1 flex-col justify-end pb-8" aria-live="polite">
+    <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto pb-8" aria-live="polite">
       <p className="font-heading text-[28px] leading-9 font-bold">Opening the tab…</p>
     </div>
   );
@@ -277,7 +247,7 @@ function LoadingState() {
 
 function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="flex flex-1 flex-col justify-center gap-4">
+    <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto pb-8">
       <h1 className="font-heading text-[28px] leading-9 font-bold">The tab didn’t load</h1>
       <p className="text-base leading-6 text-muted-foreground">
         Check the connection and try again. Your expenses are still saved.
@@ -289,13 +259,7 @@ function ErrorState({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Wordmark({
-  dark,
-  onToggleTheme,
-}: {
-  dark: boolean;
-  onToggleTheme: () => void;
-}) {
+function Wordmark({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   return (
     <div className="mb-8 flex items-center justify-between">
       <p className="font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
@@ -324,7 +288,6 @@ function SetupScreen({
   const [yourName, setYourName] = useState("");
   const [theirName, setTheirName] = useState("");
   const [password, setPassword] = useState("");
-  const [currency, setCurrency] = useState<Currency>("USD");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -335,7 +298,7 @@ function SetupScreen({
     try {
       await api("/api/setup", {
         method: "POST",
-        body: JSON.stringify({ yourName, theirName, password, currency }),
+        body: JSON.stringify({ yourName, theirName, password }),
       });
       onReady();
     } catch (err) {
@@ -345,11 +308,11 @@ function SetupScreen({
   }
 
   return (
-    <form className="flex flex-1 flex-col" onSubmit={onSubmit}>
+    <form className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onSubmit={onSubmit}>
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
       <h1 className="font-heading text-[28px] leading-9 font-bold">Start the household</h1>
       <p className="mt-2 text-base leading-6 text-muted-foreground">
-        Two names, one shared password. Either of you can add an expense from your phone.
+        Two names and one shared password. Each expense can be in its own currency.
       </p>
       <div className="mt-8 flex flex-col gap-4">
         <Field label="Your name" value={yourName} onChange={setYourName} autoComplete="nickname" />
@@ -362,23 +325,12 @@ function SetupScreen({
           autoComplete="new-password"
           hint="At least 8 characters. You'll both use it."
         />
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="currency">Currency</Label>
-          <select
-            id="currency"
-            value={currency}
-            onChange={(event) => setCurrency(event.target.value as Currency)}
-            className={fieldClass}
-          >
-            {CURRENCIES.map((code) => (
-              <option key={code} value={code}>
-                {code}
-              </option>
-            ))}
-          </select>
-        </div>
       </div>
-      {error ? <p className="mt-4 text-sm text-destructive" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="mt-4 text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
       <Button className={`${inkClass} mt-8`} type="submit" disabled={busy}>
         {busy ? "Creating…" : "Create the tab"}
       </Button>
@@ -419,12 +371,10 @@ function LoginScreen({
   }
 
   return (
-    <form className="flex flex-1 flex-col" onSubmit={onSubmit}>
+    <form className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onSubmit={onSubmit}>
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
       <h1 className="font-heading text-[28px] leading-9 font-bold">Who’s adding?</h1>
-      <p className="mt-2 text-base leading-6 text-muted-foreground">
-        Pick your name, then the password you share.
-      </p>
+      <p className="mt-2 text-base leading-6 text-muted-foreground">Pick your name, then the password you share.</p>
       <div className="mt-8 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Who you are">
         {people.map((person) => {
           const selected = person.id === personId;
@@ -436,9 +386,7 @@ function LoginScreen({
               aria-checked={selected}
               onClick={() => setPersonId(person.id)}
               className={`h-16 rounded-2xl border px-3 text-base font-medium shadow-[0_2px_2px_rgba(0,0,0,0.13)] ${
-                selected
-                  ? "border-foreground bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground"
+                selected ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-card text-foreground"
               }`}
             >
               {person.name}
@@ -447,15 +395,13 @@ function LoginScreen({
         })}
       </div>
       <div className="mt-4">
-        <Field
-          label="Password"
-          value={password}
-          onChange={setPassword}
-          type="password"
-          autoComplete="current-password"
-        />
+        <Field label="Password" value={password} onChange={setPassword} type="password" autoComplete="current-password" />
       </div>
-      {error ? <p className="mt-4 text-sm text-destructive" role="alert">{error}</p> : null}
+      {error ? (
+        <p className="mt-4 text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
       <Button className={`${inkClass} mt-8`} type="submit" disabled={busy || !personId}>
         {busy ? "Opening…" : "Open the tab"}
       </Button>
@@ -478,30 +424,20 @@ function LedgerScreen({
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [settleOpen, setSettleOpen] = useState(false);
-  const [selected, setSelected] = useState<Expense | null>(null);
-  const [error, setError] = useState("");
-
-  const other = ledger.people.find((person) => person.id !== ledger.me.id);
-  const mine = ledger.balances[ledger.me.id] ?? 0;
-  const activity = useMemo(() => buildActivity(ledger), [ledger]);
+  const [payment, setPayment] = useState<Settlement | null>(null);
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const lines = balanceParts(ledger);
+  const activity = useMemo(() => filterActivity(buildActivity(ledger), query, ledger), [ledger, query]);
 
   async function signOut() {
     await api("/api/session", { method: "DELETE" });
     onSignedOut();
   }
 
-  async function undoSettlement(id: string) {
-    setError("");
-    try {
-      await api(`/api/settlements/${id}`, { method: "DELETE" });
-      onChange();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't undo that payment.");
-    }
-  }
-
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="h-0 min-h-0 flex-1 overflow-y-auto pb-4">
       <header className="mb-6 flex items-center justify-between">
         <div>
           <p className="font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
@@ -524,122 +460,107 @@ function LedgerScreen({
       </header>
 
       <section className="rounded-2xl border border-border bg-card p-5 shadow-[0_2px_2px_rgba(0,0,0,0.13)]">
-        <p className="text-sm font-medium text-muted-foreground">
-          {mine === 0
-            ? "Between you"
-            : mine > 0
-              ? `${other?.name ?? "They"} ${other ? "owes" : "owe"} you`
-              : `You owe ${other?.name ?? "them"}`}
-        </p>
-        <p className="font-heading mt-1 text-[38px] leading-[46px] font-semibold">
-          {formatMoney(Math.abs(mine), ledger.currency)}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {mine === 0 ? "Nothing outstanding." : "Every split and payment is included."}
-        </p>
-        <div className="mt-5 flex gap-2">
-          <Button
-            className={`${inkClass} flex-1`}
-            onClick={() => {
-              setError("");
-              setDraft(blankDraft(ledger.me.id));
-            }}
-          >
-            <Plus />
-            Add expense
-          </Button>
-          {mine !== 0 ? (
-            <Button
-              variant="outline"
-              className={paperClass}
-              onClick={() => {
-                setError("");
-                setSettleOpen(true);
-              }}
-            >
-              Settle
-            </Button>
-          ) : null}
-        </div>
+        {lines.length === 0 ? (
+          <>
+            <p className="text-sm font-medium text-muted-foreground">Between you</p>
+            <p className="font-heading mt-1 text-[28px] leading-9 font-semibold">You’re even.</p>
+          </>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {lines.map((line) => (
+              <p key={`${line.lead}-${line.money}`} className="font-heading text-[21px] leading-7 font-semibold">
+                {line.lead} <span className="whitespace-nowrap">{line.money}.</span>
+              </p>
+            ))}
+          </div>
+        )}
+        <Button
+          variant="outline"
+          className={`${paperClass} mt-4`}
+          onClick={() => setSettleOpen(true)}
+        >
+          Settle up
+        </Button>
       </section>
 
-      {error ? <p className="mt-4 text-sm text-destructive" role="alert">{error}</p> : null}
+      <div className="mt-8 mb-3 flex items-center justify-between gap-3">
+        <h2 className="font-heading text-[21px] leading-[26px] font-bold">Transactions</h2>
+        <Button
+          variant="outline"
+          size="icon"
+          className="size-10 rounded-full border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+          aria-expanded={searching}
+          aria-label={searching ? "Hide search" : "Search transactions"}
+          onClick={() => {
+            setSearching((open) => !open);
+            if (searching) setQuery("");
+          }}
+        >
+          <Search />
+        </Button>
+      </div>
+      {searching ? (
+        <Input
+          autoFocus
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Name, person, or currency"
+          aria-label="Search transactions"
+          className={`${fieldClass} mb-3`}
+        />
+      ) : null}
 
-      <section className="mt-8 flex flex-col gap-2 pb-6">
-        {activity.length === 0 ? (
+      <section className="flex flex-col pb-2">
+        {ledger.expenses.length === 0 && ledger.settlements.length === 0 ? (
           <div className="flex flex-col items-start gap-3 py-6">
             <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-foreground">
               <Receipt />
             </span>
             <h2 className="font-heading text-[21px] leading-[26px] font-bold">Nothing shared yet</h2>
             <p className="text-base leading-6 text-muted-foreground">
-              Add the groceries, the dinner, the electric bill. {other?.name ?? "They"} will see it too.
+              Add the groceries, the dinner, the train. The balance updates in whatever currency you paid.
             </p>
           </div>
+        ) : activity.length === 0 ? (
+          <p className="py-6 text-base text-muted-foreground">Nothing matches “{query.trim()}”.</p>
         ) : (
-          activity.map((item, index) => {
-            const previous = activity[index - 1];
-            const heading = !previous || monthLabel(previous.date) !== monthLabel(item.date);
-            return (
-              <div key={item.key}>
-                {heading ? (
-                  <h2 className="mt-4 mb-2 text-sm font-medium tracking-wide text-muted-foreground uppercase">
-                    {monthLabel(item.date)}
-                  </h2>
-                ) : null}
-                {item.kind === "expense" ? (
-                  <button
-                    type="button"
-                    onClick={() => setSelected(item.expense)}
-                    className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-left shadow-[0_2px_2px_rgba(0,0,0,0.08)]"
-                  >
-                    <CategoryMark category={item.expense.category} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base font-medium">{item.expense.description}</span>
-                      <span className="block text-sm leading-5 text-muted-foreground">
-                        {shortDate(item.expense.spentOn)} · {splitCaption(item.expense, ledger)}
-                      </span>
-                    </span>
-                    <span className="text-right">
-                      <span className="block text-base font-medium">
-                        {formatMoney(item.expense.amountCents, ledger.currency)}
-                      </span>
-                      <span className="block text-sm text-muted-foreground">
-                        {effectCaption(item.expense, ledger)}
-                      </span>
-                    </span>
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 shadow-[0_2px_2px_rgba(0,0,0,0.08)]">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-card text-sm font-medium">
-                      ✓
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-medium">{settlementTitle(item.settlement, ledger)}</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {shortDate(item.settlement.settledOn)}
-                        {item.settlement.note ? ` · ${item.settlement.note}` : ""}
-                      </span>
-                    </span>
-                    <span className="text-right">
-                    <span className="block text-base font-medium">
-                      {formatMoney(item.settlement.amountCents, ledger.currency)}
-                    </span>
-                    <button
-                      type="button"
-                      className="text-sm text-muted-foreground underline-offset-2 hover:underline"
-                      onClick={() => void undoSettlement(item.settlement.id)}
-                    >
-                      Undo
-                    </button>
-                  </span>
-                  </div>
-                )}
-              </div>
-            );
-          })
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.08)]">
+            {activity.map((item, index) => (
+              <TransactionRow
+                key={item.key}
+                item={item}
+                ledger={ledger}
+                divided={index < activity.length - 1}
+                onOpen={() => {
+                  if (item.kind === "expense") setDraft(draftFrom(item.expense, ledger.people));
+                  else setPayment(item.settlement);
+                }}
+              />
+            ))}
+          </div>
         )}
       </section>
+
+      </div>
+      <div className="relative z-10 flex shrink-0 items-center justify-between bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <Button
+          variant="outline"
+          size="icon"
+          disabled
+          className="size-12 rounded-full border-border bg-card shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+          aria-label="More controls"
+        >
+          <Menu />
+        </Button>
+        <Button
+          size="icon"
+          className="size-12 rounded-full bg-primary text-primary-foreground shadow-[0_2px_2px_rgba(0,0,0,0.13)]"
+          aria-label="Add expense"
+          onClick={() => setDraft(blankDraft(ledger.me.id))}
+        >
+          <Plus />
+        </Button>
+      </div>
 
       {draft ? (
         <ExpenseSheet
@@ -651,12 +572,11 @@ function LedgerScreen({
             setDraft(null);
             onChange();
           }}
-          onError={setError}
         />
       ) : null}
       {settleOpen ? (
         <SettleSheet
-          key={mine}
+          key={lines.map((line) => line.money).join("|") || "even"}
           ledger={ledger}
           onClose={() => setSettleOpen(false)}
           onSaved={() => {
@@ -665,35 +585,17 @@ function LedgerScreen({
           }}
         />
       ) : null}
-      {selected ? (
-      <DetailSheet
-        key={selected.id}
-        expense={selected}
-        ledger={ledger}
-        onClose={() => setSelected(null)}
-        onEdit={() => {
-          if (!selected) return;
-          const otherShare = selected.shares.find((share) => share.personId !== selected.paidBy)?.shareCents ?? 0;
-          setDraft({
-            id: selected.id,
-            description: selected.description,
-            amount: centsToInput(selected.amountCents),
-            paidBy: selected.paidBy,
-            mode: inferMode(selected.amountCents, otherShare),
-            otherShare: centsToInput(otherShare),
-            category: (CATEGORIES as readonly string[]).includes(selected.category)
-              ? (selected.category as Category)
-              : "Other",
-            spentOn: selected.spentOn,
-            note: selected.note ?? "",
-          });
-          setSelected(null);
-        }}
-        onRemoved={() => {
-          setSelected(null);
-          onChange();
-        }}
-      />
+      {payment ? (
+        <PaymentSheet
+          key={payment.id}
+          settlement={payment}
+          ledger={ledger}
+          onClose={() => setPayment(null)}
+          onRemoved={() => {
+            setPayment(null);
+            onChange();
+          }}
+        />
       ) : null}
     </div>
   );
@@ -723,48 +625,70 @@ function buildActivity(ledger: Ledger): ActivityItem[] {
   return items.sort((a, b) => (a.sort < b.sort ? 1 : -1));
 }
 
-function personName(ledger: Ledger, id: string): string {
-  const person = ledger.people.find((item) => item.id === id);
-  if (!person) return "Someone";
-  return person.id === ledger.me.id ? "You" : person.name;
+function filterActivity(items: ActivityItem[], query: string, ledger: Ledger): ActivityItem[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return items;
+  return items.filter((item) => rowText(item, ledger).toLowerCase().includes(needle));
 }
 
-function splitCaption(expense: Expense, ledger: Ledger): string {
-  const payer = personName(ledger, expense.paidBy);
-  const otherShare = expense.shares.find((share) => share.personId !== expense.paidBy)?.shareCents ?? 0;
-  if (otherShare === 0) {
-    return payer === "You" ? "You · personal" : `${payer} · personal`;
+function personName(people: Person[], id: string): string {
+  return people.find((person) => person.id === id)?.name ?? "Someone";
+}
+
+function rowText(item: ActivityItem, ledger: Ledger): string {
+  if (item.kind === "expense") {
+    const payer = personName(ledger.people, item.expense.paidBy);
+    return `${item.expense.description} ${payer} ${item.expense.currency} ${dayLabel(item.date)}`;
   }
-  const mode = inferMode(expense.amountCents, otherShare);
-  if (mode === "even") return `${payer} · even`;
-  return `${payer} · custom`;
+  const from = personName(ledger.people, item.settlement.fromPerson);
+  const to = personName(ledger.people, item.settlement.toPerson);
+  return `${from} ${to} ${item.settlement.currency} ${dayLabel(item.date)} payment`;
 }
 
-function effectCaption(expense: Expense, ledger: Ledger): string {
-  const myShare = expense.shares.find((share) => share.personId === ledger.me.id)?.shareCents ?? 0;
-  if (expense.paidBy === ledger.me.id) {
-    const owed = expense.amountCents - myShare;
-    if (owed === 0) return "no split";
-    return `owed ${formatMoney(owed, ledger.currency)}`;
-  }
-  if (myShare === 0) return "not your share";
-  return `your share ${formatMoney(myShare, ledger.currency)}`;
-}
+function TransactionRow({
+  item,
+  ledger,
+  divided,
+  onOpen,
+}: {
+  item: ActivityItem;
+  ledger: Ledger;
+  divided: boolean;
+  onOpen: () => void;
+}) {
+  const currency = item.kind === "expense" ? item.expense.currency : item.settlement.currency;
+  const effect =
+    item.kind === "expense"
+      ? expenseEffect(item.expense.paidBy, item.expense.amountCents, item.expense.shares, ledger.me.id)
+      : settlementEffect(
+          item.settlement.fromPerson,
+          item.settlement.toPerson,
+          item.settlement.amountCents,
+          ledger.me.id,
+        );
+  const title =
+    item.kind === "expense"
+      ? item.expense.description
+      : `${personName(ledger.people, item.settlement.fromPerson)} paid ${personName(ledger.people, item.settlement.toPerson)}`;
+  const detail =
+    item.kind === "expense"
+      ? `${personName(ledger.people, item.expense.paidBy)} paid: ${item.expense.currency} ${formatMoney(item.expense.amountCents, item.expense.currency)}`
+      : `${item.settlement.currency} ${formatMoney(item.settlement.amountCents, item.settlement.currency)}`;
 
-function settlementTitle(settlement: Settlement, ledger: Ledger): string {
-  const from = personName(ledger, settlement.fromPerson);
-  const to = personName(ledger, settlement.toPerson);
-  if (from === "You") return `You paid ${to}`;
-  if (to === "You") return `${from} paid you`;
-  return `${from} paid ${to}`;
-}
-
-function CategoryMark({ category }: { category: string }) {
-  const Icon = categoryIcon[category] ?? Circle;
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
-      <Icon className="size-5" />
-    </span>
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`flex w-full items-center gap-3 px-4 py-3 text-left ${divided ? "border-b border-border" : ""}`}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-muted-foreground">{dayLabel(item.date)}</span>
+        <span className="block truncate text-base font-medium">{title}</span>
+        <span className="block truncate text-sm text-muted-foreground">{detail}</span>
+      </span>
+      <span className="shrink-0 text-base font-medium tabular-nums">{formatSigned(effect, currency)}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+    </button>
   );
 }
 
@@ -775,6 +699,7 @@ function Field({
   type = "text",
   autoComplete,
   hint,
+  inputMode,
 }: {
   label: string;
   value: string;
@@ -782,6 +707,7 @@ function Field({
   type?: string;
   autoComplete?: string;
   hint?: string;
+  inputMode?: "text" | "decimal" | "numeric";
 }) {
   const id = label.toLowerCase().replace(/\s+/g, "-");
   return (
@@ -792,47 +718,11 @@ function Field({
         className={fieldClass}
         value={value}
         type={type}
+        inputMode={inputMode}
         autoComplete={autoComplete}
         onChange={(event) => onChange(event.target.value)}
       />
       {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
-    </div>
-  );
-}
-
-function ChoiceRow({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { id: string; label: string }[];
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
-        {options.map((option) => {
-          const selected = option.id === value;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(option.id)}
-              className={`h-11 rounded-full border px-2 text-sm font-medium ${
-                selected ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-card text-foreground"
-              }`}
-            >
-              {option.label}
-            </button>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -842,45 +732,49 @@ function ExpenseSheet({
   ledger,
   onClose,
   onSaved,
-  onError,
 }: {
   draft: Draft;
   ledger: Ledger;
   onClose: () => void;
   onSaved: () => void;
-  onError: (message: string) => void;
 }) {
   const [form, setForm] = useState(draft);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const other = ledger.people.find((person) => person.id !== form.paidBy);
+  const [confirming, setConfirming] = useState(false);
+  const people = orderedPeople(ledger.people);
+  const first = people[0];
+  const second = people[1];
+  const amountMinor = parseMinor(form.amount, form.currency);
+  const split =
+    first && second && amountMinor != null
+      ? sharesFromPercent(amountMinor, first.id, second.id, form.percent)
+      : null;
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const amountCents = parseCents(form.amount);
-    if (amountCents == null) {
-      setError("Enter an amount, like 42.50.");
+    if (!first || !second) return;
+    const minor = parseMinor(form.amount, form.currency);
+    if (minor == null) {
+      setError(
+        minorExponent(form.currency) === 0
+          ? `Enter a whole number of ${form.currency}.`
+          : `Enter an amount in ${form.currency}.`,
+      );
       return;
     }
-    let otherShareCents: number | undefined;
-    if (form.mode === "custom") {
-      otherShareCents = parseCents(form.otherShare, true) ?? -1;
-      if (otherShareCents < 0 || otherShareCents > amountCents) {
-        setError(`${other?.name ?? "Their"} share has to fit inside the total.`);
-        return;
-      }
-    }
+    const shares = sharesFromPercent(minor, first.id, second.id, form.percent);
+    const other = form.paidBy === first.id ? second : first;
+    const otherShareMinor = shares.find((share) => share.personId === other.id)?.shareCents ?? 0;
     setBusy(true);
     setError("");
     const payload = {
       description: form.description,
-      amountCents,
+      amountMinor: minor,
+      currency: form.currency,
       paidBy: form.paidBy,
-      mode: form.mode,
-      otherShareCents,
-      category: form.category,
+      otherShareMinor,
       spentOn: form.spentOn,
-      note: form.note,
     };
     try {
       if (form.id) {
@@ -890,9 +784,20 @@ function ExpenseSheet({
       }
       onSaved();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Couldn't save that expense.";
-      setError(message);
-      onError(message);
+      setError(err instanceof Error ? err.message : "Couldn't save that expense.");
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!form.id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/expenses/${form.id}`, { method: "DELETE" });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't remove that expense.");
       setBusy(false);
     }
   }
@@ -904,96 +809,133 @@ function ExpenseSheet({
           <DialogTitle className="font-heading text-[21px] font-bold">
             {form.id ? "Edit expense" : "Add expense"}
           </DialogTitle>
-          <DialogDescription>Who paid, and how you want to split it.</DialogDescription>
+          <DialogDescription>Who paid, and how the two of you split it.</DialogDescription>
         </DialogHeader>
-        <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="amount">Amount</Label>
+        <form className="flex min-h-0 flex-1 flex-col" onSubmit={onSubmit}>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium">Paid by</span>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Paid by">
+              {people.map((person) => {
+                const selected = person.id === form.paidBy;
+                return (
+                  <button
+                    key={person.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setForm({ ...form, paidBy: person.id })}
+                    className={`h-11 rounded-full border px-2 text-sm font-medium ${
+                      selected ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground"
+                    }`}
+                  >
+                    {person.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <Field label="Name" value={form.description} onChange={(description) => setForm({ ...form, description })} />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="spent-on">Date</Label>
+            <Input
+              id="spent-on"
+              type="date"
+              className={fieldClass}
+              value={form.spentOn}
+              onChange={(event) => setForm({ ...form, spentOn: event.target.value })}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="amount">Amount</Label>
+            <div className="flex gap-2">
               <Input
                 id="amount"
-                inputMode="decimal"
+                inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
                 autoComplete="off"
-                placeholder="0.00"
+                placeholder={minorExponent(form.currency) === 0 ? "0" : minorExponent(form.currency) === 3 ? "0.000" : "0.00"}
                 value={form.amount}
                 onChange={(event) => setForm({ ...form, amount: event.target.value })}
-                className={`${fieldClass} h-16 text-center font-heading text-[32px] font-semibold`}
+                className={`${fieldClass} min-w-0 flex-1`}
               />
+              <select
+                aria-label="Currency"
+                value={form.currency}
+                onChange={(event) => setForm({ ...form, currency: event.target.value as Currency })}
+                className={`${fieldClass} w-[7.5rem] shrink-0`}
+              >
+                {CURRENCIES.map((currency) => (
+                  <option key={currency.code} value={currency.code}>
+                    {currency.code}
+                  </option>
+                ))}
+              </select>
             </div>
-            <Field
-              label="What for"
-              value={form.description}
-              onChange={(description) => setForm({ ...form, description })}
-            />
-            <ChoiceRow
-              label="Who paid"
-              value={form.paidBy}
-              onChange={(paidBy) => setForm({ ...form, paidBy })}
-              options={[...ledger.people]
-                .sort((a, b) => (a.id === ledger.me.id ? -1 : b.id === ledger.me.id ? 1 : 0))
-                .map((person) => ({
-                id: person.id,
-                label: person.id === ledger.me.id ? "You" : person.name,
-              }))}
-            />
-            <ChoiceRow
-              label="Split"
-              value={form.mode}
-              onChange={(mode) => setForm({ ...form, mode: mode as SplitMode })}
-              options={[
-                { id: "even", label: "Even" },
-                { id: "mine", label: "Just payer" },
-                { id: "custom", label: "Custom" },
-              ]}
-            />
-            {form.mode === "custom" ? (
-              <Field
-                label={`${other?.name ?? "Their"} share`}
-                value={form.otherShare}
-                onChange={(otherShare) => setForm({ ...form, otherShare })}
-                hint="The rest stays with the person who paid."
-              />
-            ) : null}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Category</span>
-              <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((category) => {
-                  const selected = form.category === category;
+            <p className="text-sm text-muted-foreground">{currencyName(form.currency)}</p>
+          </div>
+          {first && second ? (
+            <div className="rounded-2xl border border-border bg-card p-3">
+              <p className="text-sm font-medium">Split</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {[first, second].map((person, index) => {
+                  const percent = index === 0 ? form.percent : 100 - form.percent;
+                  const share = split?.[index]?.shareCents;
                   return (
-                    <button
-                      key={category}
-                      type="button"
-                      onClick={() => setForm({ ...form, category })}
-                      className={`h-8 rounded-full border px-3 text-sm ${
-                        selected ? "border-foreground bg-primary text-primary-foreground" : "border-border bg-card"
-                      }`}
-                    >
-                      {category}
-                    </button>
+                    <div key={person.id} className="rounded-2xl bg-muted px-3 py-2">
+                      <p className="truncate text-sm text-muted-foreground">{person.name}</p>
+                      <p className="mt-1 text-base font-medium">{percent}%</p>
+                      <p className="text-sm tabular-nums">
+                        {share == null ? "—" : formatMoney(share, form.currency)}
+                      </p>
+                    </div>
                   );
                 })}
               </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="spent-on">Date</Label>
-              <Input
-                id="spent-on"
-                type="date"
-                className={fieldClass}
-                value={form.spentOn}
-                onChange={(event) => setForm({ ...form, spentOn: event.target.value })}
+              <input
+                className="mt-2 h-8 w-full cursor-pointer appearance-auto"
+                style={{ accentColor: "var(--foreground)" }}
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={form.percent}
+                aria-label={`${first.name}'s share of the expense`}
+                aria-valuetext={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
+                onChange={(event) =>
+                  setForm({ ...form, percent: Math.max(0, Math.min(100, Number(event.target.value))) })
+                }
               />
             </div>
-            <Field
-              label="Note"
-              value={form.note}
-              onChange={(note) => setForm({ ...form, note })}
-              hint="Optional."
-            />
-            {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-            <Button className={inkClass} type="submit" disabled={busy}>
-              {busy ? "Saving…" : form.id ? "Save changes" : "Add to the tab"}
-            </Button>
-          </form>
+          ) : null}
+          </div>
+          <div className="flex shrink-0 flex-col gap-2 pt-3">
+            {error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <div className="flex gap-2">
+              {form.id ? (
+                <Button
+                  type="button"
+                  variant={confirming ? "outline" : "ghost"}
+                  className={`h-12 rounded-full px-4 ${confirming ? "border-destructive text-destructive" : ""}`}
+                  onClick={() => {
+                    if (confirming) void remove();
+                    else setConfirming(true);
+                  }}
+                  disabled={busy}
+                >
+                  {confirming ? <Trash2 /> : null}
+                  {confirming ? (busy ? "Removing…" : "Delete") : "Delete"}
+                </Button>
+              ) : null}
+              <Button className={`${inkClass} flex-1`} type="submit" disabled={busy}>
+                {busy ? "Saving…" : "Save"}
+              </Button>
+            </div>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );
@@ -1008,17 +950,25 @@ function SettleSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const open = openBalances(ledger);
   const other = ledger.people.find((person) => person.id !== ledger.me.id);
-  const mine = ledger.balances[ledger.me.id] ?? 0;
-  const [amount, setAmount] = useState(centsToInput(Math.abs(mine)));
-  const [note, setNote] = useState("");
+  const [currency, setCurrency] = useState(open[0]?.currency ?? "USD");
+  const current = open.find((row) => row.currency === currency) ?? open[0];
+  const [amount, setAmount] = useState(current ? minorToInput(Math.abs(current.mine), current.currency) : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  function chooseCurrency(next: string) {
+    setCurrency(next);
+    const row = open.find((item) => item.currency === next);
+    if (row) setAmount(minorToInput(Math.abs(row.mine), next));
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const amountCents = parseCents(amount);
-    if (amountCents == null) {
+    if (!current) return;
+    const amountMinor = parseMinor(amount, current.currency);
+    if (amountMinor == null) {
       setError("Enter how much was paid.");
       return;
     }
@@ -1027,7 +977,7 @@ function SettleSheet({
     try {
       await api("/api/settlements", {
         method: "POST",
-        body: JSON.stringify({ amountCents, settledOn: todayIso(), note }),
+        body: JSON.stringify({ amountMinor, currency: current.currency, settledOn: todayIso() }),
       });
       onSaved();
     } catch (err) {
@@ -1036,113 +986,133 @@ function SettleSheet({
     }
   }
 
-  const headline = mine > 0 ? `${other?.name ?? "They"} pays you` : `You pay ${other?.name ?? "them"}`;
+  const headline = !current
+    ? "You’re even."
+    : current.mine < 0
+      ? `You pay ${other?.name ?? "them"}`
+      : `${other?.name ?? "They"} pays you`;
 
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent className={sheetClass}>
         <DialogHeader>
           <DialogTitle className="font-heading text-[21px] font-bold">Settle up</DialogTitle>
-          <DialogDescription>{headline}. A partial payment is fine.</DialogDescription>
+          <DialogDescription>
+            {current ? `${headline}. A partial payment is fine.` : "Nothing is outstanding in any currency."}
+          </DialogDescription>
         </DialogHeader>
-        <form className="flex flex-col gap-4" onSubmit={onSubmit}>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="settle-amount">Amount</Label>
-            <Input
-              id="settle-amount"
-              inputMode="decimal"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              className={`${fieldClass} h-16 text-center font-heading text-[32px] font-semibold`}
-            />
-          </div>
-          <Field label="Note" value={note} onChange={setNote} hint="Optional. Venmo, cash, whatever you used." />
-          {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-          <Button className={inkClass} type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Record payment"}
+        {current ? (
+          <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+            {open.length > 1 ? (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="settle-currency">Currency</Label>
+                <select
+                  id="settle-currency"
+                  value={current.currency}
+                  onChange={(event) => chooseCurrency(event.target.value)}
+                  className={fieldClass}
+                >
+                  {open.map((row) => (
+                    <option key={row.currency} value={row.currency}>
+                      {row.currency} · {formatMoney(Math.abs(row.mine), row.currency)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <p className="text-base">
+                {formatMoney(Math.abs(current.mine), current.currency)} {current.currency} outstanding.
+              </p>
+            )}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="settle-amount">Amount</Label>
+              <Input
+                id="settle-amount"
+                inputMode={minorExponent(current.currency) === 0 ? "numeric" : "decimal"}
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                className={`${fieldClass} h-16 text-center font-heading text-[32px] font-semibold`}
+              />
+            </div>
+            {error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <Button className={inkClass} type="submit" disabled={busy}>
+              {busy ? "Saving…" : "Record payment"}
+            </Button>
+          </form>
+        ) : (
+          <Button className={inkClass} type="button" onClick={onClose}>
+            Close
           </Button>
-        </form>
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function DetailSheet({
-  expense,
+function PaymentSheet({
+  settlement,
   ledger,
   onClose,
-  onEdit,
   onRemoved,
 }: {
-  expense: Expense;
+  settlement: Settlement;
   ledger: Ledger;
   onClose: () => void;
-  onEdit: () => void;
   onRemoved: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const from = personName(ledger.people, settlement.fromPerson);
+  const to = personName(ledger.people, settlement.toPerson);
 
   async function remove() {
     setBusy(true);
     try {
-      await api(`/api/expenses/${expense.id}`, { method: "DELETE" });
+      await api(`/api/settlements/${settlement.id}`, { method: "DELETE" });
       onRemoved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't remove that expense.");
+      setError(err instanceof Error ? err.message : "Couldn't remove that payment.");
       setBusy(false);
     }
   }
 
-  const otherShare = expense?.shares.find((share) => share.personId !== expense.paidBy);
-
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className={sheetClass}>
-          <>
-            <DialogHeader>
-              <DialogTitle className="font-heading text-[21px] font-bold">{expense.description}</DialogTitle>
-              <DialogDescription>
-                {expense.category} · {shortDate(expense.spentOn)}
-              </DialogDescription>
-            </DialogHeader>
-            <p className="font-heading text-[38px] leading-[46px] font-semibold">
-              {formatMoney(expense.amountCents, ledger.currency)}
-            </p>
-            <p className="text-base text-muted-foreground">
-              {personName(ledger, expense.paidBy)} paid.{" "}
-              {otherShare && otherShare.shareCents > 0
-                ? `${personName(ledger, otherShare.personId)}’s share is ${formatMoney(otherShare.shareCents, ledger.currency)}.`
-                : "Nothing was split."}
-            </p>
-            {expense.note ? <p className="text-base">{expense.note}</p> : null}
-            {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-            <div className="flex gap-2">
-              <Button className={`${inkClass} flex-1`} onClick={onEdit}>
-                Edit
-              </Button>
-              {confirming ? (
-                <Button
-                  variant="outline"
-                  className="h-12 rounded-full border-destructive px-4 text-destructive"
-                  onClick={() => void remove()}
-                  disabled={busy}
-                >
-                  <Trash2 />
-                  {busy ? "Removing…" : "Remove"}
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  className={paperClass}
-                  onClick={() => setConfirming(true)}
-                >
-                  Delete
-                </Button>
-              )}
-            </div>
-          </>
+        <DialogHeader>
+          <DialogTitle className="font-heading text-[21px] font-bold">Payment</DialogTitle>
+          <DialogDescription>
+            {dayLabel(settlement.settledOn)}. {from} paid {to}.
+          </DialogDescription>
+        </DialogHeader>
+        <p className="font-heading text-[32px] leading-10 font-semibold">
+          {formatMoney(settlement.amountCents, settlement.currency)} {settlement.currency}
+        </p>
+        {error ? (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {confirming ? (
+          <Button
+            variant="outline"
+            className="h-12 rounded-full border-destructive text-destructive"
+            onClick={() => void remove()}
+            disabled={busy}
+          >
+            <Trash2 />
+            {busy ? "Removing…" : "Delete this payment"}
+          </Button>
+        ) : (
+          <Button variant="ghost" className="h-12 rounded-full" onClick={() => setConfirming(true)}>
+            Delete
+          </Button>
+        )}
       </DialogContent>
     </Dialog>
   );

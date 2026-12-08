@@ -40,7 +40,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem("expenses-theme"
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${jakarta.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="min-h-dvh bg-background text-foreground">
+      <body className="h-dvh overflow-hidden bg-background text-foreground">
         <Script id="expenses-theme" strategy="beforeInteractive">
           {themeScript}
         </Script>

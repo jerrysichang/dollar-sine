@@ -1,52 +1,114 @@
-export const CURRENCIES = ["USD", "CAD", "EUR", "GBP", "AUD", "NZD", "MXN", "CHF", "SEK"] as const;
-
-export type Currency = (typeof CURRENCIES)[number];
-
-export const CATEGORIES = [
-  "Groceries",
-  "Dining",
-  "Rent",
-  "Utilities",
-  "Transport",
-  "Travel",
-  "Household",
-  "Health",
-  "Fun",
-  "Other",
+export const CURRENCIES = [
+  { code: "USD", name: "US dollar", exponent: 2 },
+  { code: "EUR", name: "Euro", exponent: 2 },
+  { code: "GBP", name: "British pound", exponent: 2 },
+  { code: "JPY", name: "Japanese yen", exponent: 0 },
+  { code: "CNY", name: "Chinese yuan", exponent: 2 },
+  { code: "AUD", name: "Australian dollar", exponent: 2 },
+  { code: "CAD", name: "Canadian dollar", exponent: 2 },
+  { code: "CHF", name: "Swiss franc", exponent: 2 },
+  { code: "HKD", name: "Hong Kong dollar", exponent: 2 },
+  { code: "SGD", name: "Singapore dollar", exponent: 2 },
+  { code: "NZD", name: "New Zealand dollar", exponent: 2 },
+  { code: "SEK", name: "Swedish krona", exponent: 2 },
+  { code: "NOK", name: "Norwegian krone", exponent: 2 },
+  { code: "DKK", name: "Danish krone", exponent: 2 },
+  { code: "KRW", name: "South Korean won", exponent: 0 },
+  { code: "INR", name: "Indian rupee", exponent: 2 },
+  { code: "MXN", name: "Mexican peso", exponent: 2 },
+  { code: "BRL", name: "Brazilian real", exponent: 2 },
+  { code: "ZAR", name: "South African rand", exponent: 2 },
+  { code: "AED", name: "UAE dirham", exponent: 2 },
+  { code: "SAR", name: "Saudi riyal", exponent: 2 },
+  { code: "THB", name: "Thai baht", exponent: 2 },
+  { code: "TWD", name: "New Taiwan dollar", exponent: 2 },
+  { code: "PLN", name: "Polish zloty", exponent: 2 },
+  { code: "CZK", name: "Czech koruna", exponent: 2 },
+  { code: "HUF", name: "Hungarian forint", exponent: 2 },
+  { code: "TRY", name: "Turkish lira", exponent: 2 },
+  { code: "ILS", name: "Israeli shekel", exponent: 2 },
+  { code: "PHP", name: "Philippine peso", exponent: 2 },
+  { code: "MYR", name: "Malaysian ringgit", exponent: 2 },
+  { code: "IDR", name: "Indonesian rupiah", exponent: 2 },
+  { code: "VND", name: "Vietnamese dong", exponent: 0 },
+  { code: "CLP", name: "Chilean peso", exponent: 0 },
+  { code: "COP", name: "Colombian peso", exponent: 2 },
+  { code: "PEN", name: "Peruvian sol", exponent: 2 },
+  { code: "ARS", name: "Argentine peso", exponent: 2 },
+  { code: "EGP", name: "Egyptian pound", exponent: 2 },
+  { code: "NGN", name: "Nigerian naira", exponent: 2 },
+  { code: "KES", name: "Kenyan shilling", exponent: 2 },
+  { code: "MAD", name: "Moroccan dirham", exponent: 2 },
+  { code: "QAR", name: "Qatari riyal", exponent: 2 },
+  { code: "KWD", name: "Kuwaiti dinar", exponent: 3 },
+  { code: "BHD", name: "Bahraini dinar", exponent: 3 },
+  { code: "OMR", name: "Omani rial", exponent: 3 },
+  { code: "JOD", name: "Jordanian dinar", exponent: 3 },
+  { code: "RON", name: "Romanian leu", exponent: 2 },
+  { code: "ISK", name: "Icelandic krona", exponent: 0 },
+  { code: "UAH", name: "Ukrainian hryvnia", exponent: 2 },
+  { code: "PKR", name: "Pakistani rupee", exponent: 2 },
+  { code: "BDT", name: "Bangladeshi taka", exponent: 2 },
+  { code: "RUB", name: "Russian ruble", exponent: 2 },
 ] as const;
 
-export type Category = (typeof CATEGORIES)[number];
+export type Currency = (typeof CURRENCIES)[number]["code"];
 
-export const MAX_CENTS = 25_000_000;
+const BY_CODE = new Map(CURRENCIES.map((currency) => [currency.code, currency]));
+
+export const MAX_MAJOR = 250_000;
 
 export function isCurrency(value: string): value is Currency {
-  return (CURRENCIES as readonly string[]).includes(value);
+  return BY_CODE.has(value as Currency);
 }
 
-export function isCategory(value: string): value is Category {
-  return (CATEGORIES as readonly string[]).includes(value);
+export function minorExponent(currency: string): number {
+  return BY_CODE.get(currency as Currency)?.exponent ?? 2;
 }
 
-export function parseCents(input: string, allowZero = false): number | null {
-  const cleaned = input.replace(/[$,\s]/g, "");
-  if (!/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
-  const [dollars, fraction = ""] = cleaned.split(".");
-  const cents = Number(dollars) * 100 + Number(fraction.padEnd(2, "0").slice(0, 2));
-  if (!Number.isSafeInteger(cents) || cents > MAX_CENTS) return null;
-  if (cents < 0 || (cents === 0 && !allowZero)) return null;
-  return cents;
+export function currencyName(currency: string): string {
+  return BY_CODE.get(currency as Currency)?.name ?? currency;
 }
 
-export function parseMoney(input: string): number | null {
-  return parseCents(input, false);
+export function parseMinor(input: string, currency: string, allowZero = false): number | null {
+  const digits = minorExponent(currency);
+  const cleaned = input.replace(/[\s,$€£¥₩]/g, "");
+  if (cleaned === "") return null;
+  const pattern = digits === 0 ? /^\d+$/ : new RegExp(`^\\d+(\\.\\d{0,${digits}})?$`);
+  if (!pattern.test(cleaned)) return null;
+  const scale = 10 ** digits;
+  const [whole, fraction = ""] = cleaned.split(".");
+  const minor = Number(whole) * scale + Number(fraction.padEnd(digits, "0"));
+  if (!Number.isSafeInteger(minor)) return null;
+  if (minor / scale > MAX_MAJOR) return null;
+  if (minor < 0 || (minor === 0 && !allowZero)) return null;
+  return minor;
 }
 
-export function formatMoney(cents: number, currency: string): string {
+export function minorToInput(minor: number, currency: string): string {
+  const digits = minorExponent(currency);
+  const scale = 10 ** digits;
+  const whole = Math.trunc(Math.abs(minor) / scale);
+  if (digits === 0) return String(whole);
+  const fraction = String(Math.abs(minor) % scale).padStart(digits, "0");
+  return `${whole}.${fraction}`;
+}
+
+export function formatMoney(minor: number, currency: string): string {
+  const digits = minorExponent(currency);
+  const amount = minor / 10 ** digits;
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency,
-    minimumFractionDigits: 2,
-  }).format(cents / 100);
+    currency: isCurrency(currency) ? currency : "USD",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(amount);
+}
+
+export function formatSigned(minor: number, currency: string): string {
+  if (minor === 0) return formatMoney(0, currency);
+  const sign = minor > 0 ? "+" : "−";
+  return `${sign}${formatMoney(Math.abs(minor), currency)}`;
 }
 
 export function isIsoDate(value: string): boolean {

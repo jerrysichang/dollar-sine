@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     const yourName = cleanName(input.yourName);
     const theirName = cleanName(input.theirName);
     const password = typeof input.password === "string" ? input.password : "";
-    const currency = typeof input.currency === "string" ? input.currency : "USD";
+    const currency = typeof input.currency === "string" && isCurrency(input.currency) ? input.currency : "USD";
 
     if (!yourName || !theirName) return fail("Use names up to 24 characters.", 400);
     if (yourName.toLowerCase() === theirName.toLowerCase()) {
@@ -38,8 +38,6 @@ export async function POST(request: NextRequest) {
     if (password.length < 8 || password.length > 128) {
       return fail("Use a password of at least 8 characters.", 400);
     }
-    if (!isCurrency(currency)) return fail("Choose a currency.", 400);
-
     const yourId = randomUUID();
     const theirId = randomUUID();
     const passwordHash = await hashPassword(password);
