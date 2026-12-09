@@ -3,6 +3,7 @@ import { sql, transaction } from "@/lib/db";
 import { parseExpenseInput } from "@/lib/expense";
 import { fail, json, logServerError, readJson, rejectsCrossSiteWrite } from "@/lib/http";
 import { currentPerson, listPeople } from "@/lib/ledger";
+import { ensureBaseline, saveLedgerSnapshot } from "@/lib/snapshots";
 import { buildSharesFromOther } from "@/lib/split";
 
 type RouteContext = { params: Promise<{ id: string }> };
@@ -39,6 +40,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     await transaction(async (query) => {
+      await ensureBaseline(query, me);
       await query(
         `update expenses
          set description = $2, amount_cents = $3, currency = $4, paid_by = $5, spent_on = $6
@@ -52,6 +54,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           [id, share.personId, share.shareCents],
         );
       }
+      await saveLedgerSnapshot(query, me, `Edited ${input.description}`);
     });
 
     return json({ id });
@@ -68,10 +71,27 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     if (!me) return fail("Sign in to remove an expense.", 401);
     const { id } = await context.params;
     if (!isUuid(id)) return fail("That expense isn't here.", 404);
-    const removed = await sql<{ id: string }>("delete from expenses where id = $1 returning id", [id]);
-    if (!removed[0]) return fail("That expense isn't here.", 404);
+    const existing = await sql<{ id: string; description: string }>(
+      "select id, description from expenses where id = $1",
+      [id],
+    );
+    const description = existing[0]?.description;
+    if (!description) return fail("That expense isn't here.", 404);
+    await transaction(async (query) => {
+      await ensureBaseline(query, me);
+      const removed = await query<{ id: string }>("delete from expenses where id = $1 returning id", [id]);
+      if (!removed[0]) {
+        const missing = new Error("That expense isn't here.");
+        missing.name = "MissingRecord";
+        throw missing;
+      }
+      await saveLedgerSnapshot(query, me, `Removed ${description}`);
+    });
     return json({ ok: true });
   } catch (error) {
+    if (error instanceof Error && error.name === "MissingRecord") {
+      return fail("That expense isn't here.", 404);
+    }
     logServerError(error);
     return fail("Couldn't remove that expense.", 500);
   }

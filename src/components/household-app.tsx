@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
+import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
+import { latestPhoneCopy, readPhoneCopies, rememberPhoneCopy, type PhoneCopy } from "@/lib/phone-copy";
 import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,13 +53,14 @@ type Ledger = {
   expenses: Expense[];
   settlements: Settlement[];
   balances: Record<string, Record<string, number>>;
+  savedAs?: { summary: string; createdAt: string } | null;
 };
 type Session =
   | { status: "loading" }
-  | { status: "error" }
+  | { status: "error"; phoneCopy: PhoneCopy | null }
   | { status: "setup" }
   | { status: "login"; people: Person[] }
-  | { status: "ready"; ledger: Ledger };
+  | { status: "ready"; ledger: Ledger; phoneCopyAt?: string };
 
 type OpenBalance = { currency: string; mine: number };
 
@@ -88,6 +90,21 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(data.error || "Something went wrong.");
   return data;
+}
+
+function savedWhen(iso: string): string {
+  return new Date(iso).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function readyFromLive(ledger: Ledger): Session {
+  rememberPhoneCopy(ledger);
+  return { status: "ready", ledger };
 }
 
 function dayLabel(iso: string): string {
@@ -133,9 +150,9 @@ export function HouseholdApp() {
         return;
       }
       const ledger = await api<Ledger>("/api/ledger");
-      setSession({ status: "ready", ledger });
+      setSession(readyFromLive(ledger));
     } catch {
-      setSession({ status: "error" });
+      setSession({ status: "error", phoneCopy: latestPhoneCopy() });
     }
   }, []);
 
@@ -153,10 +170,10 @@ export function HouseholdApp() {
           return;
         }
         const ledger = await api<Ledger>("/api/ledger");
-        if (!cancelled) setSession({ status: "ready", ledger });
+        if (!cancelled) setSession(readyFromLive(ledger));
       })
       .catch(() => {
-        if (!cancelled) setSession({ status: "error" });
+        if (!cancelled) setSession({ status: "error", phoneCopy: latestPhoneCopy() });
       });
     return () => {
       cancelled = true;
@@ -166,7 +183,20 @@ export function HouseholdApp() {
   return (
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden px-4 pt-[max(1rem,env(safe-area-inset-top))]">
       {session.status === "loading" ? <LoadingState /> : null}
-      {session.status === "error" ? <ErrorState onRetry={() => void loadSession()} /> : null}
+      {session.status === "error" ? (
+        <ErrorState
+          phoneCopy={session.phoneCopy}
+          onRetry={() => void loadSession()}
+          onOpenCopy={() => {
+            if (!session.phoneCopy) return;
+            setSession({
+              status: "ready",
+              ledger: session.phoneCopy.ledger as Ledger,
+              phoneCopyAt: session.phoneCopy.createdAt,
+            });
+          }}
+        />
+      ) : null}
       {session.status === "setup" ? (
         <SetupScreen dark={dark} onToggleTheme={toggleThemeStore} onReady={() => void loadSession()} />
       ) : null}
@@ -176,6 +206,7 @@ export function HouseholdApp() {
       {session.status === "ready" ? (
         <LedgerScreen
           ledger={session.ledger}
+          phoneCopyAt={session.phoneCopyAt}
           dark={dark}
           onToggleTheme={toggleThemeStore}
           onChange={() => void loadSession()}
@@ -194,14 +225,34 @@ function LoadingState() {
   );
 }
 
-function ErrorState({ onRetry }: { onRetry: () => void }) {
+function ErrorState({
+  phoneCopy,
+  onRetry,
+  onOpenCopy,
+}: {
+  phoneCopy: PhoneCopy | null;
+  onRetry: () => void;
+  onOpenCopy: () => void;
+}) {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto pb-8">
       <h1 className="font-heading text-[28px] leading-[34px] font-bold">The tab didn’t load</h1>
-      <p className="text-base leading-[22px] font-normal text-muted-foreground">
-        Check the connection and try again. Your expenses are still saved.
-      </p>
-      <Button className={buttonClass} onClick={onRetry}>
+      {phoneCopy ? (
+        <p className="text-base leading-[22px] font-normal text-muted-foreground">
+          The live tab didn’t answer. This phone still has a copy from {savedWhen(phoneCopy.createdAt)}. Opening it
+          doesn’t change anything.
+        </p>
+      ) : (
+        <p className="text-base leading-[22px] font-normal text-muted-foreground">
+          Check the connection and try again. Saved copies stay on the shared tab and on this phone.
+        </p>
+      )}
+      {phoneCopy ? (
+        <Button className={buttonClass} onClick={onOpenCopy}>
+          Open the copy on this phone
+        </Button>
+      ) : null}
+      <Button variant="outline" className={buttonClass} onClick={onRetry}>
         Try again
       </Button>
     </div>
@@ -362,11 +413,13 @@ function AccountMenu({
   name,
   dark,
   onToggleTheme,
+  onHistory,
   onSignOut,
 }: {
   name: string;
   dark: boolean;
   onToggleTheme: () => void;
+  onHistory: () => void;
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -393,13 +446,24 @@ function AccountMenu({
       <div
         style={{ position: "absolute" }}
         className={`welm-rim welm-floating bottom-0 left-0 z-50 border-0 bg-[var(--button-fill)] text-foreground transition-[width,height,border-radius] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          open ? "h-48 w-[calc(100%-5.5rem)] rounded-[16px]" : "size-16 rounded-full"
+          open ? "h-64 w-[calc(100%-5.5rem)] rounded-[16px]" : "size-16 rounded-full"
         }`}
       >
         <div className="h-full w-full overflow-hidden rounded-[inherit]">
           {open ? (
             <div className="flex h-full flex-col">
               <p className="flex h-16 items-center px-4 text-base font-medium">Signed in as {name}</p>
+              <button
+                type="button"
+                className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
+                onClick={() => {
+                  setOpen(false);
+                  onHistory();
+                }}
+              >
+                <History className="size-5" />
+                History
+              </button>
               <button
                 type="button"
                 className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
@@ -436,12 +500,14 @@ function AccountMenu({
 
 function LedgerScreen({
   ledger,
+  phoneCopyAt,
   dark,
   onToggleTheme,
   onChange,
   onSignedOut,
 }: {
   ledger: Ledger;
+  phoneCopyAt?: string;
   dark: boolean;
   onToggleTheme: () => void;
   onChange: () => void;
@@ -452,6 +518,7 @@ function LedgerScreen({
   const [payment, setPayment] = useState<Settlement | null>(null);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const lines = balanceParts(ledger);
   const activity = useMemo(() => filterActivity(buildActivity(ledger), query, ledger), [ledger, query]);
 
@@ -462,7 +529,17 @@ function LedgerScreen({
 
   return (
     <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="h-0 min-h-0 flex-1 overflow-y-auto pb-4">
+      <div className="h-0 min-h-0 flex-1 overflow-y-auto pb-6">
+      {historyOpen ? (
+        <HistoryPanel onClose={() => setHistoryOpen(false)} />
+      ) : (
+      <>
+      {phoneCopyAt ? (
+        <p className="mb-4 text-sm leading-[18px] font-medium text-muted-foreground">
+          This is the copy saved on this phone at {savedWhen(phoneCopyAt)}. The live tab didn’t load, so nothing here
+          has been changed.
+        </p>
+      ) : null}
       <header className="mb-6">
         <p className="font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
       </header>
@@ -548,11 +625,19 @@ function LedgerScreen({
           </div>
         )}
       </section>
+      </>
+      )}
 
       </div>
       <div className="relative z-10 shrink-0 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="relative flex items-end justify-end">
-          <AccountMenu name={ledger.me.name} dark={dark} onToggleTheme={onToggleTheme} onSignOut={() => void signOut()} />
+          <AccountMenu
+            name={ledger.me.name}
+            dark={dark}
+            onToggleTheme={onToggleTheme}
+            onHistory={() => setHistoryOpen(true)}
+            onSignOut={() => void signOut()}
+          />
           <Button
             size="icon"
             className={fabClass}
@@ -644,7 +729,7 @@ function TransactionRow({
   item: ActivityItem;
   ledger: Ledger;
   divided: boolean;
-  onOpen: () => void;
+  onOpen?: () => void;
 }) {
   const currency = item.kind === "expense" ? item.expense.currency : item.settlement.currency;
   const effect =
@@ -665,20 +750,202 @@ function TransactionRow({
       ? `${personName(ledger.people, item.expense.paidBy)} paid: ${item.expense.currency} ${formatMoney(item.expense.amountCents, item.expense.currency)}`
       : `${item.settlement.currency} ${formatMoney(item.settlement.amountCents, item.settlement.currency)}`;
 
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={`flex w-full items-center gap-3 px-4 py-3 text-left active:opacity-70 dark:active:opacity-65 ${divided ? "welm-rule-b" : ""}`}
-    >
+  const className = `flex w-full items-center gap-3 px-4 py-3 text-left ${divided ? "welm-rule-b" : ""}`;
+  const body = (
+    <>
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-[18px] font-medium text-muted-foreground">{dayLabel(item.date)}</span>
         <span className="block truncate text-[18px] leading-6 font-medium">{title}</span>
         <span className="block truncate text-sm leading-[18px] font-medium text-muted-foreground">{detail}</span>
       </span>
       <span className="shrink-0 text-base font-medium tabular-nums">{formatSigned(effect, currency)}</span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      {onOpen ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" /> : null}
+    </>
+  );
+  if (!onOpen) return <div className={className}>{body}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={`${className} active:opacity-70 dark:active:opacity-65`}
+    >
+      {body}
     </button>
+  );
+}
+
+type HistoryEntry = {
+  id: string;
+  summary: string;
+  createdAt: string;
+  personName: string;
+  source: "shared" | "phone";
+  ledger?: Ledger;
+};
+
+function HistoryPanel({ onClose }: { onClose: () => void }) {
+  const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
+  const [notice, setNotice] = useState("");
+  const [opened, setOpened] = useState<HistoryEntry | null>(null);
+  const [openedLedger, setOpenedLedger] = useState<Ledger | null>(null);
+  const [busyId, setBusyId] = useState("");
+  const [openError, setOpenError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    api<{ snapshots: { id: string; summary: string; createdAt: string; personName: string }[] }>("/api/snapshots")
+      .then((data) => {
+        if (cancelled) return;
+        setEntries(data.snapshots.map((row) => ({ ...row, source: "shared" as const })));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setNotice("The shared history didn’t load. These copies are on this phone.");
+        setEntries(
+          readPhoneCopies().map((copy) => ({
+            id: copy.id,
+            summary: copy.summary,
+            createdAt: copy.createdAt,
+            personName: copy.ledger.me.name,
+            source: "phone" as const,
+            ledger: copy.ledger as Ledger,
+          })),
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function openEntry(entry: HistoryEntry) {
+    setOpenError("");
+    if (entry.ledger) {
+      setOpened(entry);
+      setOpenedLedger(entry.ledger);
+      return;
+    }
+    setBusyId(entry.id);
+    try {
+      const data = await api<{ snapshot: { ledger: Ledger } }>(`/api/snapshots/${entry.id}`);
+      setOpened(entry);
+      setOpenedLedger(data.snapshot.ledger);
+    } catch (error) {
+      setOpenError(error instanceof Error ? error.message : "Couldn't open that saved state.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  function download(entry: HistoryEntry, body: Ledger) {
+    const blob = new Blob(
+      [JSON.stringify({ summary: entry.summary, savedAt: entry.createdAt, by: entry.personName, ledger: body }, null, 2)],
+      { type: "application/json" },
+    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `expenses-${entry.createdAt.slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  if (opened && openedLedger) {
+    const lines = balanceParts(openedLedger);
+    const activity = buildActivity(openedLedger);
+    return (
+      <div>
+        <h1 className="font-heading text-[28px] leading-[34px] font-bold">{opened.summary}</h1>
+        <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
+          Saved {savedWhen(opened.createdAt)} by {opened.personName}. This is a past copy. The live tab is unchanged.
+        </p>
+        <section className={`${cardClass} mt-6 p-5`}>
+          {lines.length === 0 ? (
+            <p className="font-heading text-[21px] leading-[26px] font-bold">You were even.</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {lines.map((line) => (
+                <p key={`${line.lead}-${line.money}`} className="font-heading text-[21px] leading-[26px] font-bold">
+                  {line.lead} <span className="whitespace-nowrap">{line.money}.</span>
+                </p>
+              ))}
+            </div>
+          )}
+        </section>
+        <h2 className="font-heading mt-8 mb-3 text-[21px] leading-[26px] font-bold">Transactions then</h2>
+        {activity.length === 0 ? (
+          <p className="text-base text-muted-foreground">Nothing had been shared yet.</p>
+        ) : (
+          <div className={`${cardClass} overflow-hidden`}>
+            {activity.map((item, index) => (
+              <TransactionRow
+                key={item.key}
+                item={item}
+                ledger={openedLedger}
+                divided={index < activity.length - 1}
+              />
+            ))}
+          </div>
+        )}
+        <div className="mt-6 flex flex-col gap-3 pb-2">
+          <Button variant="outline" className={`${buttonClass} w-full`} onClick={() => download(opened, openedLedger)}>
+            Save a file copy
+          </Button>
+          <Button
+            variant="outline"
+            className={`${buttonClass} w-full`}
+            onClick={() => {
+              setOpened(null);
+              setOpenedLedger(null);
+            }}
+          >
+            Back to history
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h1 className="font-heading text-[28px] leading-[34px] font-bold">History</h1>
+      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
+        Newest first. Open a row to see the tab as it was then. The live expenses stay as they are.
+      </p>
+      {notice ? <p className="mt-4 text-sm font-medium text-muted-foreground">{notice}</p> : null}
+      {entries === null ? (
+        <p className="mt-6 text-base text-muted-foreground">Opening saved states…</p>
+      ) : entries.length === 0 ? (
+        <p className="mt-6 text-base text-muted-foreground">Nothing has been saved on this phone yet.</p>
+      ) : (
+        <div className={`${cardClass} mt-6 overflow-hidden`}>
+          {entries.map((entry, index) => (
+            <button
+              key={entry.id}
+              type="button"
+              disabled={busyId === entry.id}
+              onClick={() => void openEntry(entry)}
+              className={`flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left active:opacity-70 disabled:opacity-60 dark:active:opacity-65 ${
+                index < entries.length - 1 ? "welm-rule-b" : ""
+              }`}
+            >
+              <span className="text-[18px] leading-6 font-medium">{entry.summary}</span>
+              <span className="text-sm leading-[18px] font-medium text-muted-foreground">
+                {entry.personName} · {savedWhen(entry.createdAt)}
+                {entry.source === "phone" ? " · On this phone" : ""}
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {openError ? (
+        <p className="mt-4 text-sm text-destructive" role="alert">
+          {openError}
+        </p>
+      ) : null}
+      <Button variant="outline" className={`${buttonClass} mt-6 w-full`} onClick={onClose}>
+        Back to the live tab
+      </Button>
+    </div>
   );
 }
 

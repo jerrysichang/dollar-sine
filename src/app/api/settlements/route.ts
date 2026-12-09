@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
-import { sql } from "@/lib/db";
+import { transaction } from "@/lib/db";
 import { fail, json, logServerError, readJson, rejectsCrossSiteWrite } from "@/lib/http";
 import { currentPerson, listPeople, loadLedger } from "@/lib/ledger";
+import { ensureBaseline, saveLedgerSnapshot } from "@/lib/snapshots";
 import { dateInRange, isCurrency, MAX_MAJOR, minorExponent } from "@/lib/money";
 
 export async function POST(request: NextRequest) {
@@ -38,13 +39,19 @@ export async function POST(request: NextRequest) {
 
     const fromPerson = mine < 0 ? me.id : other.id;
     const toPerson = mine < 0 ? other.id : me.id;
+    const fromName = people.find((person) => person.id === fromPerson)?.name ?? "Someone";
+    const toName = people.find((person) => person.id === toPerson)?.name ?? "Someone";
     const id = randomUUID();
-    await sql(
-      `insert into settlements
-       (id, from_person, to_person, amount_cents, currency, settled_on, note, created_by)
-       values ($1, $2, $3, $4, $5, $6, null, $7)`,
-      [id, fromPerson, toPerson, amountMinor, currency, settledOn, me.id],
-    );
+    await transaction(async (query) => {
+      await ensureBaseline(query, me);
+      await query(
+        `insert into settlements
+         (id, from_person, to_person, amount_cents, currency, settled_on, note, created_by)
+         values ($1, $2, $3, $4, $5, $6, null, $7)`,
+        [id, fromPerson, toPerson, amountMinor, currency, settledOn, me.id],
+      );
+      await saveLedgerSnapshot(query, me, `Recorded ${fromName}'s payment to ${toName}`);
+    });
     return json({ id }, 201);
   } catch (error) {
     logServerError(error);

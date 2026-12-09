@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
-import { sql } from "@/lib/db";
+import { sql, transaction } from "@/lib/db";
 import { fail, json, logServerError, rejectsCrossSiteWrite } from "@/lib/http";
-import { currentPerson } from "@/lib/ledger";
+import { currentPerson, listPeople } from "@/lib/ledger";
+import { ensureBaseline, saveLedgerSnapshot } from "@/lib/snapshots";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -16,13 +17,32 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     if (!me) return fail("Sign in to undo a payment.", 401);
     const { id } = await context.params;
     if (!isUuid(id)) return fail("That payment isn't here.", 404);
-    const removed = await sql<{ id: string }>(
-      "delete from settlements where id = $1 returning id",
+    const existing = await sql<{ from_person: string; to_person: string }>(
+      "select from_person, to_person from settlements where id = $1",
       [id],
     );
-    if (!removed[0]) return fail("That payment isn't here.", 404);
+    if (!existing[0]) return fail("That payment isn't here.", 404);
+    const people = await listPeople();
+    const fromName = people.find((person) => person.id === existing[0].from_person)?.name ?? "Someone";
+    const toName = people.find((person) => person.id === existing[0].to_person)?.name ?? "Someone";
+    await transaction(async (query) => {
+      await ensureBaseline(query, me);
+      const removed = await query<{ id: string }>(
+        "delete from settlements where id = $1 returning id",
+        [id],
+      );
+      if (!removed[0]) {
+        const missing = new Error("That payment isn't here.");
+        missing.name = "MissingRecord";
+        throw missing;
+      }
+      await saveLedgerSnapshot(query, me, `Removed ${fromName}'s payment to ${toName}`);
+    });
     return json({ ok: true });
   } catch (error) {
+    if (error instanceof Error && error.name === "MissingRecord") {
+      return fail("That payment isn't here.", 404);
+    }
     logServerError(error);
     return fail("Couldn't undo that payment.", 500);
   }

@@ -48,8 +48,8 @@ export function mapPerson(row: PersonRow): Person {
   return { id: row.id, name: row.name, sortOrder: row.sort_order };
 }
 
-export async function getHousehold(): Promise<HouseholdRow | null> {
-  const rows = await sql<HouseholdRow>(
+export async function getHousehold(query: Query = sql): Promise<HouseholdRow | null> {
+  const rows = await query<HouseholdRow>(
     "select password_hash, currency, failed_logins, locked_until from household where id = 1",
   );
   return rows[0] ?? null;
@@ -82,27 +82,47 @@ export async function currentPerson(request: NextRequest): Promise<Person | null
   return mapPerson(row);
 }
 
-export async function loadLedger(me: Person) {
-  const [people, household, expenses, shares, settlements, balanceSettlements] = await Promise.all([
-    listPeople(),
-    getHousehold(),
-    sql<ExpenseRow>(
+export async function loadLedger(me: Person, query: Query = sql) {
+  const peopleQuery = () => listPeople(query);
+  const householdQuery = () => getHousehold(query);
+  const expensesQuery = () =>
+    query<ExpenseRow>(
       `select id, description, amount_cents, currency, paid_by, category, spent_on, note, created_at
        from expenses
        order by spent_on desc, created_at desc
        limit 400`,
-    ),
-    sql<ShareRow>("select expense_id, person_id, share_cents from shares"),
-    sql<SettlementRow>(
+    );
+  const sharesQuery = () => query<ShareRow>("select expense_id, person_id, share_cents from shares");
+  const settlementsQuery = () =>
+    query<SettlementRow>(
       `select id, from_person, to_person, amount_cents, currency, settled_on, note, created_at
        from settlements
        order by settled_on desc, created_at desc
        limit 400`,
-    ),
-    sql<{ from_person: string; to_person: string; amount_cents: number; currency: string }>(
+    );
+  const balanceQuery = () =>
+    query<{ from_person: string; to_person: string; amount_cents: number; currency: string }>(
       "select from_person, to_person, amount_cents, currency from settlements",
-    ),
-  ]);
+    );
+
+  const [people, household, expenses, shares, settlements, balanceSettlements] =
+    query === sql
+      ? await Promise.all([
+          peopleQuery(),
+          householdQuery(),
+          expensesQuery(),
+          sharesQuery(),
+          settlementsQuery(),
+          balanceQuery(),
+        ])
+      : [
+          await peopleQuery(),
+          await householdQuery(),
+          await expensesQuery(),
+          await sharesQuery(),
+          await settlementsQuery(),
+          await balanceQuery(),
+        ];
 
   const sharesByExpense = new Map<string, Share[]>();
   for (const share of shares) {
@@ -135,7 +155,7 @@ export async function loadLedger(me: Person) {
     createdAt: asIso(settlement.created_at),
   }));
 
-  const allExpenseRows = await sql<{
+  const allExpenseRows = await query<{
     paid_by: string;
     amount_cents: number;
     currency: string;

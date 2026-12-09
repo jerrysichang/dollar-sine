@@ -4,6 +4,7 @@ import { transaction } from "@/lib/db";
 import { parseExpenseInput } from "@/lib/expense";
 import { fail, json, logServerError, readJson, rejectsCrossSiteWrite } from "@/lib/http";
 import { currentPerson, listPeople } from "@/lib/ledger";
+import { ensureBaseline, saveLedgerSnapshot } from "@/lib/snapshots";
 import { buildSharesFromOther } from "@/lib/split";
 
 export async function POST(request: NextRequest) {
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest) {
 
     const id = randomUUID();
     await transaction(async (query) => {
+      await ensureBaseline(query, me);
       await query(
         `insert into expenses
          (id, description, amount_cents, currency, paid_by, category, spent_on, note, created_by)
@@ -43,6 +45,7 @@ export async function POST(request: NextRequest) {
           [id, share.personId, share.shareCents],
         );
       }
+      await saveLedgerSnapshot(query, me, `Added ${input.description}`);
     });
 
     return json({ id }, 201);
