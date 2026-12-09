@@ -433,11 +433,14 @@ function ExpenseForm({
                 return (
                   <div key={person.id} className="min-w-0">
                     <p className="mb-2 truncate text-base font-medium">{person.name}</p>
-                    <div className="flex gap-2 text-base font-medium text-foreground tabular-nums">
-                      <div className={`${cardClass} flex h-14 w-14 shrink-0 items-center justify-center`}>
-                        {percent}%
-                      </div>
-                      <label className={`${cardClass} flex h-14 min-w-0 flex-1 items-center gap-1 px-3`}>
+                    <div
+                      className="welm-selector flex h-14 items-stretch overflow-hidden rounded-[16px] text-base font-medium text-foreground tabular-nums"
+                      data-size="medium"
+                      data-on-card=""
+                    >
+                      <div className="flex w-14 shrink-0 items-center justify-center">{percent}%</div>
+                      <span aria-hidden className="my-3 w-px shrink-0 bg-[var(--divider)]" />
+                      <label className="flex min-w-0 flex-1 items-center px-3">
                         <span className="shrink-0">{currencySymbol(form.currency)}</span>
                         <input
                           inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}

@@ -277,9 +277,10 @@
   height: 24px;
 }
 .welm-slider .welm-thumb {
-  top: 2px;
-  bottom: 2px;
-  left: 2px;
+  top: 4px;
+  right: auto;
+  bottom: 4px;
+  left: 4px;
   height: auto;
 }
 .dark .welm-thumb {

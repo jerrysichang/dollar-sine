@@ -2,7 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-const INSET = 2;
+const INSET = 4;
 const STOPS = [0, 20, 25, 33, 40, 50, 60, 66, 75, 80, 100];
 const DOTS = [25, 50, 75];
 
