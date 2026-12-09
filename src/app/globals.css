@@ -75,6 +75,13 @@
   --ring: #121110;
   --field: #e6e2df;
   --field-border: #cdc8c4;
+  --selector-track: #e6e2df;
+  --selector-border: #cdc8c4;
+  --selector-thumb: #fefdfb;
+  --selector-thumb-border: #cdc8c4;
+  --selector-muted: #7b756f;
+  --selector-rim-peak: #ada7a2;
+  --selector-rim-rest: #7b756f;
   --highlight-peak: #7b756f;
   --highlight-rest: #5f5a56;
   --shadow-button: 0 2px 2px rgba(0, 0, 0, 0.13);
@@ -126,6 +133,13 @@
   --ring: #ada7a2;
   --field: #080706;
   --field-border: #5f5a56;
+  --selector-track: #383430;
+  --selector-border: #5f5a56;
+  --selector-thumb: #5f5a56;
+  --selector-thumb-border: transparent;
+  --selector-muted: #ada7a2;
+  --selector-rim-peak: #ada7a2;
+  --selector-rim-rest: #7b756f;
   --highlight-peak: #7b756f;
   --highlight-rest: #5f5a56;
   --shadow-button: 0 2px 3px rgba(0, 0, 0, 0.45);
@@ -229,4 +243,36 @@
 .dark .welm-rim:disabled::before,
 .dark .welm-selected::before {
   content: none;
+}
+
+/* Welm selector. The track is the field well in light and the card on the
+   page in dark. The thumb is paper in light, and the button border in dark. */
+.welm-selector {
+  background: var(--selector-track);
+  box-shadow: inset 0 0 0 0.5px var(--selector-border);
+}
+.welm-thumb {
+  background: var(--selector-thumb);
+  box-shadow: 0 0 0 0.5px var(--selector-thumb-border), var(--shadow-button);
+  transition: left 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dark .welm-thumb {
+  box-shadow: inset 0 0 0 0.5px var(--selector-rim-rest), var(--shadow-button);
+}
+.dark .welm-thumb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 0.5px var(--selector-rim-peak);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(#fff 0%, transparent 36%);
+  mask-image: linear-gradient(#fff 0%, transparent 36%);
+}
+.welm-selector[data-holding] .welm-thumb {
+  box-shadow: 0 0 0 0.5px var(--selector-thumb-border);
+  transition: none;
+}
+.dark .welm-selector[data-holding] .welm-thumb {
+  box-shadow: inset 0 0 0 0.5px var(--selector-rim-rest);
 }

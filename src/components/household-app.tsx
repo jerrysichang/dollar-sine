@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronRight, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
+import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,17 +16,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   CURRENCIES,
-  currencyName,
   formatMoney,
   formatSigned,
-  isCurrency,
   minorExponent,
   minorToInput,
   parseMinor,
   todayIso,
-  type Currency,
 } from "@/lib/money";
-import { expenseEffect, settlementEffect, sharesFromPercent } from "@/lib/split";
+import { expenseEffect, settlementEffect } from "@/lib/split";
 
 type Person = { id: string; name: string; sortOrder: number };
 type Share = { personId: string; shareCents: number };
@@ -61,30 +60,7 @@ type Session =
   | { status: "login"; people: Person[] }
   | { status: "ready"; ledger: Ledger };
 
-type Draft = {
-  id?: string;
-  description: string;
-  amount: string;
-  currency: Currency;
-  paidBy: string;
-  percent: number;
-  spentOn: string;
-};
-
 type OpenBalance = { currency: string; mine: number };
-
-const fieldClass =
-  "h-12 rounded-[8px] border border-[var(--field-border)] bg-[var(--field)] px-3 text-base font-medium leading-5 text-foreground shadow-[var(--shadow-inset)] md:text-base";
-const buttonClass =
-  "welm-rim h-12 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! px-6 text-sm! font-medium text-foreground! shadow-[var(--shadow-button)] hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! disabled:shadow-none";
-const iconButtonClass =
-  "welm-rim size-12 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! text-foreground! shadow-[var(--shadow-button)] hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! disabled:shadow-none";
-const fabClass =
-  "welm-rim welm-floating size-12 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! text-foreground! shadow-[var(--shadow-heavy)] hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]!";
-const cardClass =
-  "welm-rim welm-faint rounded-[16px] border border-[var(--card-border)]! bg-card shadow-[var(--shadow-button)] dark:shadow-none";
-const sheetClass =
-  "welm-rim welm-faint welm-sheet top-auto bottom-0 left-0 flex max-h-[min(92dvh,760px)] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-t-[32px] rounded-b-none border border-[var(--card-border)] bg-card p-5 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px]";
 
 const themeListeners = new Set<() => void>();
 
@@ -118,37 +94,6 @@ function dayLabel(iso: string): string {
   const date = new Date(`${iso}T12:00:00`);
   const month = date.toLocaleDateString("en-GB", { month: "short" });
   return `${date.getDate()} ${month} ${date.getFullYear()}`;
-}
-
-function orderedPeople(people: Person[]): Person[] {
-  return [...people].sort((a, b) => a.sortOrder - b.sortOrder);
-}
-
-function blankDraft(paidBy: string): Draft {
-  return {
-    description: "",
-    amount: "",
-    currency: "USD",
-    paidBy,
-    percent: 50,
-    spentOn: todayIso(),
-  };
-}
-
-function draftFrom(expense: Expense, people: Person[]): Draft {
-  const first = orderedPeople(people)[0];
-  const share = expense.shares.find((item) => item.personId === first?.id)?.shareCents ?? 0;
-  const percent = expense.amountCents === 0 ? 50 : Math.round((share * 100) / expense.amountCents);
-  const currency = isCurrency(expense.currency) ? expense.currency : "USD";
-  return {
-    id: expense.id,
-    description: expense.description,
-    amount: minorToInput(expense.amountCents, currency),
-    currency,
-    paidBy: expense.paidBy,
-    percent: Math.max(0, Math.min(100, percent)),
-    spentOn: expense.spentOn,
-  };
 }
 
 function openBalances(ledger: Ledger): OpenBalance[] {
@@ -428,7 +373,7 @@ function LedgerScreen({
   onChange: () => void;
   onSignedOut: () => void;
 }) {
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const router = useRouter();
   const [settleOpen, setSettleOpen] = useState(false);
   const [payment, setPayment] = useState<Settlement | null>(null);
   const [query, setQuery] = useState("");
@@ -538,7 +483,7 @@ function LedgerScreen({
                 ledger={ledger}
                 divided={index < activity.length - 1}
                 onOpen={() => {
-                  if (item.kind === "expense") setDraft(draftFrom(item.expense, ledger.people));
+                  if (item.kind === "expense") router.push(`/expense/${item.expense.id}`);
                   else setPayment(item.settlement);
                 }}
               />
@@ -562,24 +507,12 @@ function LedgerScreen({
           size="icon"
           className={fabClass}
           aria-label="Add expense"
-          onClick={() => setDraft(blankDraft(ledger.me.id))}
+          onClick={() => router.push("/expense/new")}
         >
           <Plus />
         </Button>
       </div>
 
-      {draft ? (
-        <ExpenseSheet
-          key={draft.id ?? "new"}
-          draft={draft}
-          ledger={ledger}
-          onClose={() => setDraft(null)}
-          onSaved={() => {
-            setDraft(null);
-            onChange();
-          }}
-        />
-      ) : null}
       {settleOpen ? (
         <SettleSheet
           key={lines.map((line) => line.money).join("|") || "even"}
@@ -733,221 +666,6 @@ function Field({
   );
 }
 
-function ExpenseSheet({
-  draft,
-  ledger,
-  onClose,
-  onSaved,
-}: {
-  draft: Draft;
-  ledger: Ledger;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [form, setForm] = useState(draft);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const people = orderedPeople(ledger.people);
-  const first = people[0];
-  const second = people[1];
-  const amountMinor = parseMinor(form.amount, form.currency);
-  const split =
-    first && second && amountMinor != null
-      ? sharesFromPercent(amountMinor, first.id, second.id, form.percent)
-      : null;
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!first || !second) return;
-    const minor = parseMinor(form.amount, form.currency);
-    if (minor == null) {
-      setError(
-        minorExponent(form.currency) === 0
-          ? `Enter a whole number of ${form.currency}.`
-          : `Enter an amount in ${form.currency}.`,
-      );
-      return;
-    }
-    const shares = sharesFromPercent(minor, first.id, second.id, form.percent);
-    const other = form.paidBy === first.id ? second : first;
-    const otherShareMinor = shares.find((share) => share.personId === other.id)?.shareCents ?? 0;
-    setBusy(true);
-    setError("");
-    const payload = {
-      description: form.description,
-      amountMinor: minor,
-      currency: form.currency,
-      paidBy: form.paidBy,
-      otherShareMinor,
-      spentOn: form.spentOn,
-    };
-    try {
-      if (form.id) {
-        await api(`/api/expenses/${form.id}`, { method: "PATCH", body: JSON.stringify(payload) });
-      } else {
-        await api("/api/expenses", { method: "POST", body: JSON.stringify(payload) });
-      }
-      onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save that expense.");
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    if (!form.id) return;
-    setBusy(true);
-    setError("");
-    try {
-      await api(`/api/expenses/${form.id}`, { method: "DELETE" });
-      onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't remove that expense.");
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={sheetClass} showCloseButton>
-        <DialogHeader>
-          <DialogTitle className="font-heading text-[21px] font-bold">
-            {form.id ? "Edit expense" : "Add expense"}
-          </DialogTitle>
-          <DialogDescription>Who paid, and how the two of you split it.</DialogDescription>
-        </DialogHeader>
-        <form className="flex min-h-0 flex-1 flex-col" onSubmit={onSubmit}>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium">Paid by</span>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Paid by">
-              {people.map((person) => {
-                const selected = person.id === form.paidBy;
-                return (
-                  <button
-                    key={person.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setForm({ ...form, paidBy: person.id })}
-                    className={`welm-rim h-11 rounded-full border px-2 text-sm font-medium shadow-[var(--shadow-button)] dark:shadow-none ${
-                      selected
-                        ? "welm-selected border-[var(--border-strong)] bg-[var(--button-fill)] text-foreground"
-                        : "border-[var(--button-border)] bg-[var(--button-fill)] text-muted-foreground"
-                    }`}
-                  >
-                    {person.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <Field label="Name" value={form.description} onChange={(description) => setForm({ ...form, description })} />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="spent-on">Date</Label>
-            <Input
-              id="spent-on"
-              type="date"
-              className={fieldClass}
-              value={form.spentOn}
-              onChange={(event) => setForm({ ...form, spentOn: event.target.value })}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="amount">Amount</Label>
-            <div className="flex gap-2">
-              <Input
-                id="amount"
-                inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
-                autoComplete="off"
-                placeholder={minorExponent(form.currency) === 0 ? "0" : minorExponent(form.currency) === 3 ? "0.000" : "0.00"}
-                value={form.amount}
-                onChange={(event) => setForm({ ...form, amount: event.target.value })}
-                className={`${fieldClass} min-w-0 flex-1`}
-              />
-              <select
-                aria-label="Currency"
-                value={form.currency}
-                onChange={(event) => setForm({ ...form, currency: event.target.value as Currency })}
-                className={`${fieldClass} w-[7.5rem] shrink-0`}
-              >
-                {CURRENCIES.map((currency) => (
-                  <option key={currency.code} value={currency.code}>
-                    {currency.code}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p className="text-sm text-muted-foreground">{currencyName(form.currency)}</p>
-          </div>
-          {first && second ? (
-            <div className={`${cardClass} p-3`}>
-              <p className="text-sm font-medium">Split</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {[first, second].map((person, index) => {
-                  const percent = index === 0 ? form.percent : 100 - form.percent;
-                  const share = split?.[index]?.shareCents;
-                  return (
-                    <div key={person.id} className="rounded-[8px] bg-[var(--field)] px-3 py-2">
-                      <p className="truncate text-sm text-muted-foreground">{person.name}</p>
-                      <p className="mt-1 text-base font-medium">{percent}%</p>
-                      <p className="text-sm tabular-nums">
-                        {share == null ? "—" : formatMoney(share, form.currency)}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-              <input
-                className="mt-2 h-8 w-full cursor-pointer appearance-auto"
-                style={{ accentColor: "var(--foreground)" }}
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={form.percent}
-                aria-label={`${first.name}'s share of the expense`}
-                aria-valuetext={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
-                onChange={(event) =>
-                  setForm({ ...form, percent: Math.max(0, Math.min(100, Number(event.target.value))) })
-                }
-              />
-            </div>
-          ) : null}
-          </div>
-          <div className="flex shrink-0 flex-col gap-2 pt-3">
-            {error ? (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            ) : null}
-            <div className="flex gap-2">
-              {form.id ? (
-                <Button
-                  type="button"
-                  variant={confirming ? "outline" : "ghost"}
-                  className={`h-12 rounded-full px-4 ${confirming ? "border-destructive text-destructive" : ""}`}
-                  onClick={() => {
-                    if (confirming) void remove();
-                    else setConfirming(true);
-                  }}
-                  disabled={busy}
-                >
-                  {confirming ? <Trash2 /> : null}
-                  {confirming ? (busy ? "Removing…" : "Delete") : "Delete"}
-                </Button>
-              ) : null}
-              <Button className={`${buttonClass} flex-1`} type="submit" disabled={busy}>
-                {busy ? "Saving…" : "Save"}
-              </Button>
-            </div>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function SettleSheet({
   ledger,
