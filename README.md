@@ -17,8 +17,8 @@ Open the local URL the dev server prints. The first visit can start a new tab: t
 
 ## On a phone
 
-A GitHub Actions workflow publishes the site from `main`. Once GitHub Pages is turned on, both phones open [https://jerrysichang.github.io/dollar-sine/](https://jerrysichang.github.io/dollar-sine/).
+Both phones open [https://jerrysichang.github.io/dollar-sine/](https://jerrysichang.github.io/dollar-sine/). GitHub Actions publishes that site from `main`.
 
-This repository is private. GitHub's free plan serves Pages for a public repository, which is how 103e9 is hosted. The ledger is not in the repository. The first phone starts the tab. The second phone opens it with the same password and picks the other name.
+The repository is public. The ledger is not in it. The first phone starts the tab. The second phone opens it with the same password and picks the other name.
 
 Every expense and payment keeps a saved copy. History, in the round menu, opens a past copy without changing the live tab. This phone also keeps the last copy it loaded.
