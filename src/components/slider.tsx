@@ -4,14 +4,22 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 const INSET = 4;
 const THUMB = 24;
+const STOPS = [0, 20, 25, 33, 40, 50, 60, 66, 75, 80, 100];
+const DOTS = [25, 50, 75];
 
-function snap(value: number): number {
-  return Math.round(Math.max(0, Math.min(100, value)) / 10) * 10;
+function nearestStop(value: number): number {
+  const clamped = Math.max(0, Math.min(100, value));
+  return STOPS.reduce((best, stop) => (Math.abs(stop - clamped) < Math.abs(best - clamped) ? stop : best));
+}
+
+function stepStop(value: number, direction: 1 | -1): number {
+  if (direction > 0) return STOPS.find((stop) => stop > value) ?? 100;
+  return [...STOPS].reverse().find((stop) => stop < value) ?? 0;
 }
 
 /**
- * Ten-percent slider drawn with the selector's track and thumb.
- * The thumb glides between detents on the same settle curve.
+ * Split slider drawn with the selector's track and thumb.
+ * The thumb glides between the share stops on the same settle curve.
  */
 export function SplitSlider({
   value,
@@ -27,15 +35,14 @@ export function SplitSlider({
   const trackRef = useRef<HTMLDivElement>(null);
   const [holding, setHolding] = useState(false);
   const shown = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
-  const nearest = Math.round(shown / 10) * 10;
 
   function percentAt(clientX: number): number {
     const rect = trackRef.current?.getBoundingClientRect();
-    if (!rect) return nearest;
+    if (!rect) return nearestStop(shown);
     const travel = rect.width - INSET * 2 - THUMB;
-    if (travel <= 0) return nearest;
+    if (travel <= 0) return nearestStop(shown);
     const along = clientX - rect.left - INSET - THUMB / 2;
-    return snap((along / travel) * 100);
+    return nearestStop((along / travel) * 100);
   }
 
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -56,10 +63,10 @@ export function SplitSlider({
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowRight" || event.key === "ArrowUp") {
       event.preventDefault();
-      onChange(Math.min(100, Math.floor(shown / 10) * 10 + 10));
+      onChange(stepStop(shown, 1));
     } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
       event.preventDefault();
-      onChange(Math.max(0, Math.ceil(shown / 10) * 10 - 10));
+      onChange(stepStop(shown, -1));
     } else if (event.key === "Home") {
       event.preventDefault();
       onChange(0);
@@ -95,13 +102,13 @@ export function SplitSlider({
         <div aria-hidden className="welm-thumb pointer-events-none absolute rounded-full" style={{ left }} />
       </div>
       <div className="relative mt-3 h-1" aria-hidden>
-        {Array.from({ length: 11 }, (_, index) => (
+        {DOTS.map((dot) => (
           <span
-            key={index}
+            key={dot}
             className={`absolute size-1 -translate-x-1/2 rounded-full ${
-              index * 10 === nearest ? "bg-foreground" : "bg-[var(--selector-muted)]"
+              shown === dot ? "bg-foreground" : "bg-[var(--selector-muted)]"
             }`}
-            style={{ left: `calc(${INSET + THUMB / 2}px + (100% - ${INSET * 2 + THUMB}px) * ${index / 10})` }}
+            style={{ left: `calc(${INSET + THUMB / 2}px + (100% - ${INSET * 2 + THUMB}px) * ${dot / 100})` }}
           />
         ))}
       </div>
