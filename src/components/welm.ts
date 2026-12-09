@@ -5,7 +5,7 @@ export const buttonClass =
 export const iconButtonClass =
   "welm-rim size-12 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
 export const fabClass =
-  "welm-rim welm-floating size-12 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0";
+  "welm-rim welm-floating size-16 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0";
 export const cardClass =
   "welm-rim welm-faint rounded-[16px] border-0 bg-card shadow-none";
 export const sheetClass =

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
+import { ChevronRight, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
 import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
 import { Button } from "@/components/ui/button";
 import {
@@ -358,6 +358,82 @@ function LoginScreen({
   );
 }
 
+function AccountMenu({
+  name,
+  dark,
+  onToggleTheme,
+  onSignOut,
+}: {
+  name: string;
+  dark: boolean;
+  onToggleTheme: () => void;
+  onSignOut: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <>
+      {open ? (
+        <button
+          type="button"
+          className="fixed inset-0 z-40 bg-[var(--overlay)]"
+          aria-label="Close menu"
+          onClick={() => setOpen(false)}
+        />
+      ) : null}
+      <div
+        style={{ position: "absolute" }}
+        className={`welm-rim welm-floating bottom-0 left-0 z-50 border-0 bg-[var(--button-fill)] text-foreground transition-[width,height,border-radius] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          open ? "h-48 w-[calc(100%-5.5rem)] rounded-[16px]" : "size-16 rounded-full"
+        }`}
+      >
+        <div className="h-full w-full overflow-hidden rounded-[inherit]">
+          {open ? (
+            <div className="flex h-full flex-col">
+              <p className="flex h-16 items-center px-4 text-base font-medium">Signed in as {name}</p>
+              <button
+                type="button"
+                className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
+                onClick={onToggleTheme}
+              >
+                {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+                {dark ? "Light mode" : "Dark mode"}
+              </button>
+              <button
+                type="button"
+                className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
+                onClick={onSignOut}
+              >
+                <LogOut className="size-5" />
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="flex size-16 items-center justify-center"
+              aria-label="Open menu"
+              aria-expanded={false}
+              onClick={() => setOpen(true)}
+            >
+              <Menu className="size-6" />
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 function LedgerScreen({
   ledger,
   dark,
@@ -387,25 +463,8 @@ function LedgerScreen({
   return (
     <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
       <div className="h-0 min-h-0 flex-1 overflow-y-auto pb-4">
-      <header className="mb-6 flex items-center justify-between">
-        <div>
-          <p className="font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
-          <p className="text-sm text-muted-foreground">Signed in as {ledger.me.name}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon"
-            className={iconButtonClass}
-            onClick={onToggleTheme}
-            aria-label={dark ? "Switch to light" : "Switch to dark"}
-          >
-            {dark ? <Sun /> : <Moon />}
-          </Button>
-          <Button variant="ghost" className="h-10 rounded-full px-3 text-sm" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
+      <header className="mb-6">
+        <p className="font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
       </header>
 
       <section className={`${cardClass} p-5`}>
@@ -491,24 +550,18 @@ function LedgerScreen({
       </section>
 
       </div>
-      <div className="relative z-10 flex shrink-0 items-center justify-between bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <Button
-          variant="outline"
-          size="icon"
-          disabled
-          className={iconButtonClass}
-          aria-label="More controls"
-        >
-          <Menu />
-        </Button>
-        <Button
-          size="icon"
-          className={fabClass}
-          aria-label="Add expense"
-          onClick={() => router.push("/expense/new")}
-        >
-          <Plus />
-        </Button>
+      <div className="relative z-10 shrink-0 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="relative flex items-end justify-end">
+          <AccountMenu name={ledger.me.name} dark={dark} onToggleTheme={onToggleTheme} onSignOut={() => void signOut()} />
+          <Button
+            size="icon"
+            className={fabClass}
+            aria-label="Add expense"
+            onClick={() => router.push("/expense/new")}
+          >
+            <Plus className="size-6" />
+          </Button>
+        </div>
       </div>
 
       {settleOpen ? (
