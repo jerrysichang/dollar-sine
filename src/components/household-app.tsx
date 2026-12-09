@@ -1,21 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { openExpense, primeAmountKeyboard } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { viewSnapshot, type Snapshot } from "@/lib/vault";
 import type { PhoneCopy } from "@/lib/phone-copy";
-import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
+import { Drawer, useDrawerClose } from "@/components/drawer";
+import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass } from "@/components/welm";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney, formatSigned, minorExponent, minorToInput, parseMinor } from "@/lib/money";
@@ -598,7 +592,6 @@ function LedgerScreen({
 
       {settleOpen ? (
         <SettleSheet
-          key={lines.map((line) => line.money).join("|") || "even"}
           ledger={ledger}
           onClose={() => setSettleOpen(false)}
           onSaved={() => setSettleOpen(false)}
@@ -898,6 +891,7 @@ function SettleSheet({
   const [amount, setAmount] = useState(current ? minorToInput(Math.abs(current.mine), current.currency) : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const dismiss = useRef<(() => void) | null>(null);
 
   function chooseCurrency(next: string) {
     setCurrency(next);
@@ -917,7 +911,8 @@ function SettleSheet({
     setError("");
     try {
       await vault.recordPayment(amountMinor, current.currency);
-      onSaved();
+      if (dismiss.current) dismiss.current();
+      else onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't record that payment.");
       setBusy(false);
@@ -931,16 +926,16 @@ function SettleSheet({
       : `${other?.name ?? "They"} pays you`;
 
   return (
-    <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent className={sheetClass}>
-        <DialogHeader>
-          <DialogTitle className="font-heading text-[21px] font-bold">Settle up</DialogTitle>
-          <DialogDescription>
-            {current ? `${headline}. A partial payment is fine.` : "Nothing is outstanding in any currency."}
-          </DialogDescription>
-        </DialogHeader>
-        {current ? (
-          <form className="flex flex-col gap-4" onSubmit={onSubmit}>
+    <Drawer label="Settle up" onClose={onClose} dismissRef={dismiss}>
+      <div className="flex flex-col gap-2">
+        <h2 className="font-heading text-[21px] font-bold">Settle up</h2>
+        <p className="text-base leading-[22px] font-normal">
+          {current ? `${headline}. A partial payment is fine.` : "Nothing is outstanding in any currency."}
+        </p>
+      </div>
+      {current ? (
+        <>
+          <form id="settle-payment" className="flex flex-col gap-4" onSubmit={onSubmit}>
             {open.length > 1 ? (
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="settle-currency">Currency</Label>
@@ -977,17 +972,15 @@ function SettleSheet({
                 {error}
               </p>
             ) : null}
-            <Button className={buttonClass} type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Record payment"}
-            </Button>
           </form>
-        ) : (
-          <Button className={buttonClass} type="button" onClick={onClose}>
-            Close
+          <Button className={buttonClass} type="submit" form="settle-payment" disabled={busy}>
+            {busy ? "Saving…" : "Record payment"}
           </Button>
-        )}
-      </DialogContent>
-    </Dialog>
+        </>
+      ) : (
+        <SettleClose />
+      )}
+    </Drawer>
   );
 }
 
@@ -1006,6 +999,7 @@ function PaymentSheet({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const dismiss = useRef<(() => void) | null>(null);
   const from = personName(ledger.people, settlement.fromPerson);
   const to = personName(ledger.people, settlement.toPerson);
 
@@ -1013,7 +1007,8 @@ function PaymentSheet({
     setBusy(true);
     try {
       await vault.removePayment(settlement.id);
-      onRemoved();
+      if (dismiss.current) dismiss.current();
+      else onRemoved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't remove that payment.");
       setBusy(false);
@@ -1021,14 +1016,13 @@ function PaymentSheet({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className={sheetClass}>
-        <DialogHeader>
-          <DialogTitle className="font-heading text-[21px] font-bold">Payment</DialogTitle>
-          <DialogDescription>
+    <Drawer label="Payment" onClose={onClose} dismissRef={dismiss}>
+        <div className="flex flex-col gap-2">
+          <h2 className="font-heading text-[21px] font-bold">Payment</h2>
+          <p className="text-base leading-[22px] font-normal">
             {dayLabel(settlement.settledOn)}. {from} paid {to}.
-          </DialogDescription>
-        </DialogHeader>
+          </p>
+        </div>
         <p className="font-heading text-[38px] leading-[46px] font-semibold tracking-[-0.76px]">
           {formatMoney(settlement.amountCents, settlement.currency)} {settlement.currency}
         </p>
@@ -1052,7 +1046,15 @@ function PaymentSheet({
             Delete
           </Button>
         )}
-      </DialogContent>
-    </Dialog>
+    </Drawer>
+  );
+}
+
+function SettleClose() {
+  const close = useDrawerClose();
+  return (
+    <Button className={buttonClass} type="button" onClick={close}>
+      Close
+    </Button>
   );
 }

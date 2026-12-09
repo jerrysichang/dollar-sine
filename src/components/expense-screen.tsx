@@ -1,21 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { closeExpense, takeAmountKeyboard } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
+import { Drawer, useDrawerClose } from "@/components/drawer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Selector } from "@/components/selector";
 import { SplitSlider } from "@/components/slider";
-import { buttonClass, cardClass, fieldClass, sheetClass, smallButtonClass } from "@/components/welm";
+import { buttonClass, cardClass, fieldClass, smallButtonClass } from "@/components/welm";
 import {
   CURRENCIES,
   currencyName,
@@ -285,7 +279,6 @@ function ExpenseForm({
     const firstShareMinor = nextMinor == null ? null : shareFromPercent(nextMinor, form.percent);
     setShareDraft(null);
     setForm({ ...form, currency: next, amount, firstShareMinor });
-    setDrawer(null);
     setCurrencyQuery("");
   }
 
@@ -503,38 +496,26 @@ function ExpenseForm({
         </div>
       </div>
 
-      <Dialog
-        open={blocked}
-        onOpenChange={(open) => {
-          if (!open) setBlocked(false);
-        }}
-      >
-        <DialogContent className={sheetClass} showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle className="font-heading text-[21px] font-bold">This isn’t shared</DialogTitle>
-            <DialogDescription className="text-base leading-[22px] font-normal">
+      {blocked ? (
+        <Drawer label="This isn’t shared" onClose={() => setBlocked(false)}>
+          <div className="flex flex-col gap-2">
+            <h2 className="font-heading text-[21px] font-bold">This isn’t shared</h2>
+            <p className="text-base leading-[22px] font-normal">
               {people.find((person) => person.id === form.paidBy)?.name ?? "They"} paid this and is taking all of it.
               Give {form.paidBy === first?.id ? second?.name : first?.name} some of the split, or it doesn’t change what
               anyone owes.
-            </DialogDescription>
-          </DialogHeader>
-          <Button type="button" className={buttonClass} onClick={() => setBlocked(false)}>
-            OK
-          </Button>
-        </DialogContent>
-      </Dialog>
+            </p>
+          </div>
+          <BlockedOk />
+        </Drawer>
+      ) : null}
 
-      <Dialog
-        open={drawer === "currency"}
-        onOpenChange={(open) => {
-          if (!open) setDrawer(null);
-        }}
-      >
-        <DialogContent className={sheetClass} showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle className="font-heading text-[21px] font-bold">Currency</DialogTitle>
-            <DialogDescription>This expense stays in the currency you pick.</DialogDescription>
-          </DialogHeader>
+      {drawer === "currency" ? (
+        <Drawer label="Currency" onClose={() => setDrawer(null)}>
+          <div className="flex flex-col gap-2">
+            <h2 className="font-heading text-[21px] font-bold">Currency</h2>
+            <p className="text-base leading-[22px] font-normal">This expense stays in the currency you pick.</p>
+          </div>
           <Input
             value={currencyQuery}
             onChange={(event) => setCurrencyQuery(event.target.value)}
@@ -542,33 +523,68 @@ function ExpenseForm({
             aria-label="Search currencies"
             className={fieldClass}
           />
-          <div className="max-h-[min(50dvh,420px)] overflow-y-auto">
+          <div className="max-h-[min(50dvh,420px)] touch-pan-y overflow-y-auto">
             {currencies.length === 0 ? (
               <p className="py-6 text-base text-muted-foreground">No currency matches “{currencyQuery.trim()}”.</p>
             ) : (
               currencies.map((currency, index) => {
                 const selected = currency.code === form.currency;
                 return (
-                  <button
+                  <CurrencyChoice
                     key={currency.code}
-                    type="button"
-                    onClick={() => chooseCurrency(currency.code)}
-                    className={`flex w-full items-center justify-between gap-3 py-3 text-left ${
-                      index === 0 ? "" : "welm-rule"
-                    } ${selected ? "font-medium" : "font-normal"}`}
+                    selected={selected}
+                    first={index === 0}
+                    onPick={() => chooseCurrency(currency.code)}
                   >
                     <span className="min-w-0">
                       <span className="block text-base">{currency.code}</span>
                       <span className="block truncate text-sm text-muted-foreground">{currencyName(currency.code)}</span>
                     </span>
                     {selected ? <span className="text-sm">Selected</span> : null}
-                  </button>
+                  </CurrencyChoice>
                 );
               })
             )}
           </div>
-        </DialogContent>
-      </Dialog>
+        </Drawer>
+      ) : null}
     </form>
+  );
+}
+
+function BlockedOk() {
+  const close = useDrawerClose();
+  return (
+    <Button type="button" className={buttonClass} onClick={close}>
+      OK
+    </Button>
+  );
+}
+
+function CurrencyChoice({
+  selected,
+  first,
+  onPick,
+  children,
+}: {
+  selected: boolean;
+  first: boolean;
+  onPick: () => void;
+  children: ReactNode;
+}) {
+  const close = useDrawerClose();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onPick();
+        close();
+      }}
+      className={`flex w-full items-center justify-between gap-3 py-3 text-left ${first ? "" : "welm-rule"} ${
+        selected ? "font-medium" : "font-normal"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

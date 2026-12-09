@@ -10,5 +10,3 @@ export const fabClass =
   "welm-rim welm-floating size-16 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0";
 export const cardClass =
   "welm-rim welm-faint rounded-[16px] border-0 bg-card shadow-none";
-export const sheetClass =
-  "welm-rim welm-faint welm-sheet top-auto bottom-0 left-0 flex max-h-[min(92dvh,760px)] w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-t-[32px] rounded-b-none border-0 bg-card p-5 ring-0 sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px]";
