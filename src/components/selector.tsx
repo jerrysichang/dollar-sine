@@ -9,8 +9,9 @@ export type SelectorOption = {
 
 /**
  * Welm segmented control. A capsule track with a sliding thumb.
- * Large is 64px. The dark thumb sits two steps above the card and
- * wears the quiet rim (peak on the control hairline, rest on the strong border).
+ * Large is 64px, medium is 48px, and small is 32px with a flush thumb,
+ * the same height as Welm's importance selector. The dark thumb sits two
+ * steps above the card and wears the quiet rim.
  */
 export function Selector({
   label,
@@ -24,7 +25,7 @@ export function Selector({
   options: SelectorOption[];
   value: string;
   onChange: (value: string) => void;
-  size?: "large" | "medium";
+  size?: "large" | "medium" | "small";
   /** Dark track steps under the card when the control already sits on one. */
   onCard?: boolean;
 }) {
@@ -35,7 +36,10 @@ export function Selector({
   const count = Math.max(options.length, 1);
   const index = Math.max(0, options.findIndex((option) => option.value === display));
   const gap = 4;
-  const inset = 4;
+  const inset = size === "small" ? 0 : 4;
+  const heightClass = size === "large" ? "h-16" : size === "small" ? "h-8" : "h-12";
+  const textClass =
+    size === "large" ? "text-base leading-5" : size === "small" ? "text-sm leading-4" : "text-sm leading-[18px]";
 
   function valueAt(clientX: number): string | undefined {
     const rect = trackRef.current?.getBoundingClientRect();
@@ -95,11 +99,11 @@ export function Selector({
       onKeyDown={onKeyDown}
       data-size={size}
       data-on-card={onCard ? "" : undefined}
-      className={`welm-selector relative flex touch-pan-y rounded-full p-1 ${size === "large" ? "h-16" : "h-12"}`}
+      className={`welm-selector relative flex touch-pan-y rounded-full ${size === "small" ? "p-0" : "p-1"} ${heightClass}`}
     >
       <div
         aria-hidden
-        className="welm-thumb pointer-events-none absolute top-1 bottom-1 rounded-full"
+        className={`welm-thumb pointer-events-none absolute rounded-full ${size === "small" ? "top-0 bottom-0" : "top-1 bottom-1"}`}
         style={{ width: thumbWidth, left: thumbLeft }}
       />
       {options.map((option) => {
@@ -112,9 +116,9 @@ export function Selector({
             aria-checked={option.value === value}
             tabIndex={option.value === value ? 0 : -1}
             onClick={() => onChange(option.value)}
-            className={`relative z-10 flex min-w-0 flex-1 items-center justify-center rounded-full px-2 ${
-              size === "large" ? "text-base leading-5" : "text-sm leading-[18px]"
-            } ${selected ? "font-medium text-foreground" : "font-normal text-[var(--selector-muted)]"}`}
+            className={`relative z-10 flex min-w-0 flex-1 items-center justify-center rounded-full px-2 ${textClass} ${
+              selected ? "font-medium text-foreground" : "font-normal text-[var(--selector-muted)]"
+            }`}
           >
             <span className="truncate">{option.label}</span>
           </button>

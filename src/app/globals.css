@@ -267,7 +267,8 @@
   box-shadow: inset 0 0 0 0.5px var(--selector-border);
 }
 /* Medium sits one step lighter. On a card, dark steps one shade under the card. */
-.welm-selector[data-size="medium"] {
+.welm-selector[data-size="medium"],
+.welm-selector[data-size="small"] {
   background: var(--selector-track-medium);
 }
 .dark .welm-selector[data-on-card] {

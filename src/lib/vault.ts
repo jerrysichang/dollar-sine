@@ -2,6 +2,7 @@ import { getApps, initializeApp } from "firebase/app";
 import {
   doc,
   getDoc,
+  getDocFromServer,
   getFirestore,
   initializeFirestore,
   memoryLocalCache,
@@ -338,7 +339,7 @@ export function listen(onData: (body: VaultDoc) => void, onError: (error: Error)
 async function commit(person: Person, apply: (current: VaultDoc) => { next: VaultDoc; summary: string }) {
   if (!vaultId) throw new Error("Open the tab first.");
   const ref = doc(firestore(), "vaults", vaultId);
-  await runTransaction(firestore(), async (tx) => {
+  return runTransaction(firestore(), async (tx) => {
     const snap = await tx.get(ref);
     const current = snap.exists() ? parseVault(snap.data()) : null;
     if (!current) throw new VaultMissingError();
@@ -346,14 +347,23 @@ async function commit(person: Person, apply: (current: VaultDoc) => { next: Vaul
     next.snapshots = [snapshotOf(next, summary, person), ...current.snapshots].slice(0, SNAPSHOT_LIMIT);
     next.updatedAt = Date.now();
     tx.set(ref, next);
+    return next;
   });
 }
 
-export async function saveExpense(person: Person, input: ExpenseInput, expenseId?: string) {
+export async function reloadTab(): Promise<VaultDoc> {
+  if (!vaultId) throw new Error("Open the tab first.");
+  const snap = await getDocFromServer(doc(firestore(), "vaults", vaultId));
+  const parsed = snap.exists() ? parseVault(snap.data()) : null;
+  if (!parsed) throw new VaultMissingError();
+  return parsed;
+}
+
+export async function saveExpense(person: Person, input: ExpenseInput, expenseId?: string): Promise<VaultDoc> {
   const parsed = parseExpenseInput(input);
   if (!parsed.ok) throw new Error(parsed.error);
   const value = parsed.value;
-  await commit(person, (current) => {
+  return commit(person, (current) => {
     const other = current.people.find((item) => item.id !== value.paidBy);
     const payer = current.people.find((item) => item.id === value.paidBy);
     if (!other || !payer) throw new Error("Choose who paid.");
@@ -381,8 +391,8 @@ export async function saveExpense(person: Person, input: ExpenseInput, expenseId
   });
 }
 
-export async function removeExpense(person: Person, expenseId: string) {
-  await commit(person, (current) => {
+export async function removeExpense(person: Person, expenseId: string): Promise<VaultDoc> {
+  return commit(person, (current) => {
     const existing = current.expenses.find((item) => item.id === expenseId);
     if (!existing) throw new Error("That expense isn't here.");
     return {
@@ -392,13 +402,13 @@ export async function removeExpense(person: Person, expenseId: string) {
   });
 }
 
-export async function recordPayment(person: Person, amountMinor: number, currency: string) {
+export async function recordPayment(person: Person, amountMinor: number, currency: string): Promise<VaultDoc> {
   if (!isCurrency(currency)) throw new Error("Choose a currency.");
   if (!Number.isInteger(amountMinor) || amountMinor <= 0) throw new Error("Enter how much was paid.");
   if (amountMinor / 10 ** minorExponent(currency) > MAX_MAJOR) throw new Error("Enter an amount up to 250,000.");
   const settledOn = new Date().toISOString().slice(0, 10);
   if (!dateInRange(settledOn)) throw new Error("Choose a real date.");
-  await commit(person, (current) => {
+  return commit(person, (current) => {
     const balances = computeBalancesByCurrency(
       current.people.map((item) => item.id),
       current.expenses,
@@ -429,8 +439,8 @@ export async function recordPayment(person: Person, amountMinor: number, currenc
   });
 }
 
-export async function removePayment(person: Person, settlementId: string) {
-  await commit(person, (current) => {
+export async function removePayment(person: Person, settlementId: string): Promise<VaultDoc> {
+  return commit(person, (current) => {
     const existing = current.settlements.find((item) => item.id === settlementId);
     if (!existing) throw new Error("That payment isn't here.");
     const fromName = current.people.find((item) => item.id === existing.fromPerson)?.name ?? "Someone";

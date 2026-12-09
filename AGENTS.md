@@ -15,3 +15,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# Action tasks
+
+When the user says **action tasks**, work the DollarSine Sprint board in Notion and nothing else on that board.
+
+The board is the Tasks database on the DollarSine Sprint page.
+
+- Read every task whose Status is **Agent Doing**.
+- Action a task only when its Mode is **Auto**. Confirm that before starting. Leave a task in Agent Doing when its Mode is Semi-Auto, Human, or empty. Do not change its Mode.
+- Do not edit, move, or comment on a task in any other status.
+- After the work for an Auto task is done and checked, set that task’s Status to **In Review**.

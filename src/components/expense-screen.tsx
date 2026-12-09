@@ -306,47 +306,7 @@ function ExpenseForm({
       </h1>
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
         <div className={`${cardClass} overflow-hidden`}>
-          <div className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
-            <span className="shrink-0 text-base font-medium">Paid by</span>
-            <div className="w-[min(100%,13.5rem)]">
-              <Selector
-                size="medium"
-                onCard
-                label="Paid by"
-                value={form.paidBy}
-                onChange={(paidBy) => setForm({ ...form, paidBy })}
-                options={people.map((person) => ({ label: person.name, value: person.id }))}
-              />
-            </div>
-          </div>
-          <div className="welm-rule flex min-h-14 items-center gap-4 px-4">
-            <label htmlFor="expense-name" className="shrink-0 text-base font-medium">
-              Name
-            </label>
-            <input
-              id="expense-name"
-              value={form.description}
-              placeholder="Name"
-              onChange={(event) => setForm({ ...form, description: event.target.value })}
-              className="min-w-0 flex-1 bg-transparent text-right text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
-            />
-          </div>
-          <div className="welm-rule flex min-h-14 items-center justify-between gap-4 px-4">
-            <span className="shrink-0 text-base font-medium">Date</span>
-            <label className="relative cursor-pointer text-base font-normal">
-              {dateLabel(form.spentOn)}
-              <input
-                type="date"
-                aria-label="Date"
-                value={form.spentOn}
-                onChange={(event) => {
-                  if (event.target.value) setForm({ ...form, spentOn: event.target.value });
-                }}
-                className="absolute inset-0 cursor-pointer opacity-0"
-              />
-            </label>
-          </div>
-          <div className="welm-rule flex min-h-14 items-center justify-between gap-3 px-4">
+          <div className="flex min-h-14 items-center justify-between gap-3 px-4">
             <label htmlFor="amount" className="shrink-0 text-base font-medium">
               Amount
             </label>
@@ -375,6 +335,46 @@ function ExpenseForm({
                 {form.currency}
               </button>
             </div>
+          </div>
+          <div className="welm-rule flex min-h-14 items-center gap-4 px-4">
+            <label htmlFor="expense-name" className="shrink-0 text-base font-medium">
+              Name
+            </label>
+            <input
+              id="expense-name"
+              value={form.description}
+              placeholder="Name"
+              onChange={(event) => setForm({ ...form, description: event.target.value })}
+              className="min-w-0 flex-1 bg-transparent text-right text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
+            />
+          </div>
+          <div className="welm-rule flex min-h-14 items-center justify-between gap-3 px-4 py-2">
+            <span className="shrink-0 text-base font-medium">Paid by</span>
+            <div className="w-[min(100%,9rem)]">
+              <Selector
+                size="small"
+                onCard
+                label="Paid by"
+                value={form.paidBy}
+                onChange={(paidBy) => setForm({ ...form, paidBy })}
+                options={people.map((person) => ({ label: person.name, value: person.id }))}
+              />
+            </div>
+          </div>
+          <div className="welm-rule flex min-h-14 items-center justify-between gap-4 px-4">
+            <span className="shrink-0 text-base font-medium">Date</span>
+            <label className="relative cursor-pointer text-base font-normal">
+              {dateLabel(form.spentOn)}
+              <input
+                type="date"
+                aria-label="Date"
+                value={form.spentOn}
+                onChange={(event) => {
+                  if (event.target.value) setForm({ ...form, spentOn: event.target.value });
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+            </label>
           </div>
         </div>
 

@@ -8,6 +8,7 @@ import {
   listen,
   openTab,
   recordPayment,
+  reloadTab,
   rememberPerson,
   removeExpense,
   removePayment,
@@ -46,6 +47,7 @@ type VaultContextValue = VaultState & {
   removeExpense: (expenseId: string) => Promise<void>;
   recordPayment: (amountMinor: number, currency: string) => Promise<void>;
   removePayment: (settlementId: string) => Promise<void>;
+  refresh: () => Promise<void>;
 };
 
 const VaultContext = createContext<VaultContextValue | null>(null);
@@ -65,6 +67,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     publishRef.current = (body) => {
+      if (bodyRef.current && body.updatedAt < bodyRef.current.updatedAt) return;
       bodyRef.current = body;
       const ledger = viewLedger(body, savedPersonId());
       if (!ledger) {
@@ -150,10 +153,21 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       if (!copy) return;
       setState({ status: "ready", ledger: copy.ledger as Ledger, phoneCopyAt: copy.createdAt });
     },
-    saveExpense: async (input, expenseId) => saveExpense(requirePerson(), input, expenseId),
-    removeExpense: async (expenseId) => removeExpense(requirePerson(), expenseId),
-    recordPayment: async (amountMinor, currency) => recordPayment(requirePerson(), amountMinor, currency),
-    removePayment: async (settlementId) => removePayment(requirePerson(), settlementId),
+    saveExpense: async (input, expenseId) => {
+      publishRef.current(await saveExpense(requirePerson(), input, expenseId));
+    },
+    removeExpense: async (expenseId) => {
+      publishRef.current(await removeExpense(requirePerson(), expenseId));
+    },
+    recordPayment: async (amountMinor, currency) => {
+      publishRef.current(await recordPayment(requirePerson(), amountMinor, currency));
+    },
+    removePayment: async (settlementId) => {
+      publishRef.current(await removePayment(requirePerson(), settlementId));
+    },
+    refresh: async () => {
+      publishRef.current(await reloadTab());
+    },
   };
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;

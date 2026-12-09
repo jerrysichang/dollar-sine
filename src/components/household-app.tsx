@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { openExpense } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { viewSnapshot, type Snapshot } from "@/lib/vault";
@@ -466,6 +467,7 @@ function LedgerScreen({
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const vault = useVault();
   const lines = balanceParts(ledger);
   const activity = useMemo(() => filterActivity(buildActivity(ledger), query, ledger), [ledger, query]);
 
@@ -475,7 +477,7 @@ function LedgerScreen({
 
   return (
     <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="h-0 min-h-0 flex-1 overflow-y-auto pb-6">
+      <PullToRefresh onRefresh={vault.refresh} className="h-0 min-h-0 flex-1 overflow-y-auto pb-6">
       {historyOpen ? (
         <HistoryPanel ledger={ledger} onClose={() => setHistoryOpen(false)} />
       ) : (
@@ -574,7 +576,7 @@ function LedgerScreen({
       </>
       )}
 
-      </div>
+      </PullToRefresh>
       <div className="relative z-10 shrink-0 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="relative flex items-end justify-end">
           <AccountMenu
