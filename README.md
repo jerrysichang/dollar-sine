@@ -13,7 +13,11 @@ npm run dev
 
 Open the local URL the dev server prints. The first visit asks for both names and a shared password (at least 8 characters). After that, each phone signs in by picking a name and entering that password. The amount on a new expense can be any major currency.
 
-Local data is stored in a `.pglite` folder. The published app uses its own Postgres database instead.
+Local data is stored in a `.pglite` folder. With `DATABASE_URL` set, the app uses Postgres and applies the files in `migrations/` on startup.
+
+## Free host
+
+[Railway](https://railway.com) has a $0 plan with $5 of usage a month, which is enough for two people. Create a project, add Postgres, and deploy this repo. Set the app’s `DATABASE_URL` to the private URL of that database. The first visit on a phone asks for both names and the shared password. After a few quiet minutes the free service sleeps, and the next open takes a moment to wake. The ledger stays stored.
 
 ## What’s included
 

@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3847",
-    "build": "next build && node scripts/migrate.mjs",
-    "start": "next start -H 127.0.0.1 -p 3847",
+    "build": "next build",
+    "start": "node scripts/migrate.mjs && next start -H 0.0.0.0 -p ${PORT:-3847}",
     "lint": "eslint"
   },
   "dependencies": {
