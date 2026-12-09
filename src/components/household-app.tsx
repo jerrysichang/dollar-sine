@@ -93,13 +93,13 @@ function openBalances(ledger: Ledger): OpenBalance[] {
     });
 }
 
-function balanceParts(ledger: Ledger): { lead: string; money: string }[] {
+function balanceParts(ledger: Ledger): { lead: string; money: string; owed: boolean }[] {
   const other = ledger.people.find((person) => person.id !== ledger.me.id);
   const otherName = other?.name ?? "them";
   return openBalances(ledger).map((row) => {
     const money = `${formatMoney(Math.abs(row.mine), row.currency)} ${row.currency}`;
-    if (row.mine < 0) return { lead: `You owe ${otherName}`, money };
-    return { lead: `${otherName} owes you`, money };
+    if (row.mine < 0) return { lead: `You owe ${otherName}`, money, owed: true };
+    return { lead: `${otherName} owes you`, money, owed: false };
   });
 }
 
@@ -355,13 +355,11 @@ function PickScreen({
 }
 
 function AccountMenu({
-  name,
   dark,
   onToggleTheme,
   onHistory,
   onSignOut,
 }: {
-  name: string;
   dark: boolean;
   onToggleTheme: () => void;
   onHistory: () => void;
@@ -391,7 +389,7 @@ function AccountMenu({
       <div data-open={open} className="fab-menu welm-rim welm-floating border-0 bg-[var(--button-fill)] text-foreground">
         <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
           <div className="fab-menu-panel flex flex-col" aria-hidden={!open}>
-            <p className="flex h-16 items-center px-4 text-base font-medium">Signed in as {name}</p>
+            <p className="flex h-16 items-center px-4 text-base font-medium">Signed in as you</p>
             <button
               type="button"
               className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
@@ -492,7 +490,8 @@ function LedgerScreen({
           <div className="flex flex-col gap-2">
             {lines.map((line) => (
               <p key={`${line.lead}-${line.money}`} className="font-heading text-[21px] leading-[26px] font-bold">
-                {line.lead} <span className="whitespace-nowrap">{line.money}.</span>
+                {line.lead}{" "}
+                <span className={`whitespace-nowrap ${line.owed ? "text-owe" : "text-gain"}`}>{line.money}.</span>
               </p>
             ))}
           </div>
@@ -570,7 +569,6 @@ function LedgerScreen({
       <div className="relative z-10 shrink-0 bg-background px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <div className="@container relative flex items-end justify-end">
           <AccountMenu
-            name={ledger.me.name}
             dark={dark}
             onToggleTheme={onToggleTheme}
             onHistory={() => setHistoryOpen(true)}
@@ -647,11 +645,16 @@ function personName(people: Person[], id: string): string {
 function rowText(item: ActivityItem, ledger: Ledger): string {
   if (item.kind === "expense") {
     const payer = personName(ledger.people, item.expense.paidBy);
-    return `${item.expense.description} ${payer} ${item.expense.currency} ${dayLabel(item.date)}`;
+    return `${item.expense.description} ${payer} you ${item.expense.currency} ${dayLabel(item.date)}`;
   }
   const from = personName(ledger.people, item.settlement.fromPerson);
   const to = personName(ledger.people, item.settlement.toPerson);
-  return `${from} ${to} ${item.settlement.currency} ${dayLabel(item.date)} payment`;
+  return `${from} ${to} you ${item.settlement.currency} ${dayLabel(item.date)} payment`;
+}
+
+function named(people: Person[], id: string, meId: string, atStart = false): string {
+  if (id === meId) return atStart ? "You" : "you";
+  return personName(people, id);
 }
 
 function TransactionRow({
@@ -678,10 +681,10 @@ function TransactionRow({
   const title =
     item.kind === "expense"
       ? item.expense.description
-      : `${personName(ledger.people, item.settlement.fromPerson)} paid ${personName(ledger.people, item.settlement.toPerson)}`;
+      : `${named(ledger.people, item.settlement.fromPerson, ledger.me.id, true)} paid ${named(ledger.people, item.settlement.toPerson, ledger.me.id)}`;
   const detail =
     item.kind === "expense"
-      ? `${personName(ledger.people, item.expense.paidBy)} paid: ${item.expense.currency} ${formatMoney(item.expense.amountCents, item.expense.currency)}`
+      ? `${named(ledger.people, item.expense.paidBy, ledger.me.id, true)} paid: ${item.expense.currency} ${formatMoney(item.expense.amountCents, item.expense.currency)}`
       : `${item.settlement.currency} ${formatMoney(item.settlement.amountCents, item.settlement.currency)}`;
 
   const className = `flex w-full items-center gap-3 px-4 py-3 text-left ${divided ? "welm-rule-b" : ""}`;
@@ -692,7 +695,13 @@ function TransactionRow({
         <span className="block truncate text-[18px] leading-6 font-medium">{title}</span>
         <span className="block truncate text-sm leading-[18px] font-medium text-muted-foreground">{detail}</span>
       </span>
-      <span className="shrink-0 text-base font-medium tabular-nums">{formatSigned(effect, currency)}</span>
+      <span
+        className={`shrink-0 text-base font-medium tabular-nums ${
+          effect < 0 ? "text-owe" : effect > 0 ? "text-gain" : ""
+        }`}
+      >
+        {formatSigned(effect, currency)}
+      </span>
       {onOpen ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" /> : null}
     </>
   );
@@ -755,7 +764,7 @@ function HistoryPanel({ ledger, onClose }: { ledger: Ledger; onClose: () => void
       <div>
         <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">{opened.summary}</h1>
         <p className="welm-copy mt-2 text-base leading-[22px] font-normal text-muted-foreground">
-          Saved {savedWhen(opened.createdAt)} by {opened.personName}. This is a past copy. The live tab is unchanged.
+          Saved {savedWhen(opened.createdAt)} by {opened.personName === ledger.me.name ? "you" : opened.personName}. This is a past copy. The live tab is unchanged.
         </p>
         <section className={`${cardClass} mt-6 p-5`}>
           {lines.length === 0 ? (
@@ -764,7 +773,8 @@ function HistoryPanel({ ledger, onClose }: { ledger: Ledger; onClose: () => void
             <div className="flex flex-col gap-2">
               {lines.map((line) => (
                 <p key={`${line.lead}-${line.money}`} className="font-heading text-[21px] leading-[26px] font-bold">
-                  {line.lead} <span className="whitespace-nowrap">{line.money}.</span>
+                  {line.lead}{" "}
+                <span className={`whitespace-nowrap ${line.owed ? "text-owe" : "text-gain"}`}>{line.money}.</span>
                 </p>
               ))}
             </div>
@@ -825,7 +835,7 @@ function HistoryPanel({ ledger, onClose }: { ledger: Ledger; onClose: () => void
             >
               <span className="text-[18px] leading-6 font-medium">{entry.summary}</span>
               <span className="text-sm leading-[18px] font-medium text-muted-foreground">
-                {entry.personName} · {savedWhen(entry.createdAt)}
+                {entry.personName === ledger.me.name ? "You" : entry.personName} · {savedWhen(entry.createdAt)}
               </span>
             </button>
           ))}
@@ -1000,8 +1010,8 @@ function PaymentSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dismiss = useRef<(() => void) | null>(null);
-  const from = personName(ledger.people, settlement.fromPerson);
-  const to = personName(ledger.people, settlement.toPerson);
+  const from = named(ledger.people, settlement.fromPerson, ledger.me.id, true);
+  const to = named(ledger.people, settlement.toPerson, ledger.me.id);
 
   async function remove() {
     setBusy(true);

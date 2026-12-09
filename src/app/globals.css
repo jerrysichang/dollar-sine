@@ -39,6 +39,8 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-owe: var(--owe);
+  --color-gain: var(--gain);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -91,6 +93,8 @@
   --shadow-inset: inset 0 2px 3px 1px rgba(0, 0, 0, 0.28);
   --overlay: rgba(0, 0, 0, 0.4);
   --blue: #3b82f6;
+  --owe: #c05621;
+  --gain: #0e7490;
   --success: #22c55e;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
@@ -151,6 +155,8 @@
   --shadow-inset: inset 0 2px 3px 1px rgba(0, 0, 0, 0.55);
   --overlay: rgba(0, 0, 0, 0.6);
   --blue: #60a5fa;
+  --owe: #f0b429;
+  --gain: #5dcec6;
   --success: #4ade80;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

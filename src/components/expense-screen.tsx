@@ -380,7 +380,10 @@ function ExpenseForm({
                 label="Paid by"
                 value={form.paidBy}
                 onChange={(paidBy) => setForm({ ...form, paidBy })}
-                options={people.map((person) => ({ label: person.name, value: person.id }))}
+                options={people.map((person) => ({
+                  label: person.id === ledger.me.id ? "You" : person.name,
+                  value: person.id,
+                }))}
               />
             </div>
           </div>
@@ -414,7 +417,9 @@ function ExpenseForm({
                 const shareText = editing ? shareDraft.text : share == null ? "" : minorToInput(share, form.currency);
                 return (
                   <div key={person.id} className="min-w-0">
-                    <p className="mb-2 truncate text-base font-medium">{person.name}</p>
+                    <p className="mb-2 truncate text-base font-medium">
+                      {person.id === ledger.me.id ? "You" : person.name}
+                    </p>
                     <div
                       className={`${personIndex === 0 ? "welm-thumb relative" : "welm-selector"} flex h-14 items-stretch overflow-hidden rounded-[16px] text-base font-medium text-foreground tabular-nums`}
                       data-size={personIndex === 0 ? undefined : "medium"}
@@ -430,7 +435,7 @@ function ExpenseForm({
                             autoComplete={`txn-share-${personIndex}`}
                             autoCorrect="off"
                             spellCheck={false}
-                            aria-label={`${person.name}'s share`}
+                            aria-label={person.id === ledger.me.id ? "Your share" : `${person.name}'s share`}
                             disabled={amountMinor == null}
                             placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
                             value={shareText}
@@ -461,8 +466,8 @@ function ExpenseForm({
                   firstShareMinor: amountMinor == null ? null : shareFromPercent(amountMinor, percent),
                 });
               }}
-              label={`${first.name}'s share of the expense`}
-              valueText={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
+              label={first.id === ledger.me.id ? "Your share of the expense" : `${first.name}'s share of the expense`}
+              valueText={`${form.percent}% ${first.id === ledger.me.id ? "you" : first.name}, ${100 - form.percent}% ${second.id === ledger.me.id ? "you" : second.name}`}
             />
           </div>
         ) : null}
@@ -505,9 +510,14 @@ function ExpenseForm({
           <div className="flex flex-col gap-2">
             <h2 className="font-heading text-[21px] font-bold">This isn’t shared</h2>
             <p className="text-base leading-[22px] font-normal">
-              {people.find((person) => person.id === form.paidBy)?.name ?? "They"} paid this and is taking all of it.
-              Give {form.paidBy === first?.id ? second?.name : first?.name} some of the split, or it doesn’t change what
-              anyone owes.
+              {form.paidBy === ledger.me.id ? "You" : people.find((person) => person.id === form.paidBy)?.name ?? "They"}{" "}
+              paid this and {form.paidBy === ledger.me.id ? "are" : "is"} taking all of it. Give{" "}
+              {(form.paidBy === first?.id ? second : first)?.id === ledger.me.id
+                ? "you"
+                : form.paidBy === first?.id
+                  ? second?.name
+                  : first?.name}{" "}
+              some of the split, or it doesn’t change what anyone owes.
             </p>
           </div>
           <BlockedOk />
