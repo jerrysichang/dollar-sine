@@ -16,3 +16,26 @@ export function closeExpense() {
   window.history.pushState({}, "", url);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
+
+let amountBridge: HTMLInputElement | null = null;
+
+/** Focus a decimal field during the tap that opens Add expense, so iOS keeps the keyboard up. */
+export function primeAmountKeyboard() {
+  if (typeof document === "undefined") return;
+  amountBridge?.remove();
+  const bridge = document.createElement("input");
+  bridge.inputMode = "decimal";
+  bridge.setAttribute("aria-hidden", "true");
+  bridge.tabIndex = -1;
+  bridge.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;";
+  document.body.appendChild(bridge);
+  bridge.focus();
+  amountBridge = bridge;
+}
+
+export function takeAmountKeyboard(field: HTMLInputElement) {
+  field.focus({ preventScroll: true });
+  field.select();
+  amountBridge?.remove();
+  amountBridge = null;
+}

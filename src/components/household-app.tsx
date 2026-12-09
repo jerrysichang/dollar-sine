@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
 import { PullToRefresh } from "@/components/pull-to-refresh";
-import { openExpense } from "@/lib/nav";
+import { openExpense, primeAmountKeyboard } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { viewSnapshot, type Snapshot } from "@/lib/vault";
 import type { PhoneCopy } from "@/lib/phone-copy";
@@ -386,63 +386,59 @@ function AccountMenu({
 
   return (
     <>
-      {open ? (
-        <button
-          type="button"
-          className="fixed inset-0 z-40 bg-[var(--overlay)]"
-          aria-label="Close menu"
-          onClick={() => setOpen(false)}
-        />
-      ) : null}
-      <div
-        style={{ position: "absolute" }}
-        className={`welm-rim welm-floating bottom-0 left-0 z-50 border-0 bg-[var(--button-fill)] text-foreground transition-[width,height,border-radius] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          open ? "h-64 w-[calc(100%-5.5rem)] rounded-[16px]" : "size-16 rounded-full"
-        }`}
-      >
-        <div className="h-full w-full overflow-hidden rounded-[inherit]">
-          {open ? (
-            <div className="flex h-full flex-col">
-              <p className="flex h-16 items-center px-4 text-base font-medium">Signed in as {name}</p>
-              <button
-                type="button"
-                className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
-                onClick={() => {
-                  setOpen(false);
-                  onHistory();
-                }}
-              >
-                <History className="size-5" />
-                History
-              </button>
-              <button
-                type="button"
-                className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
-                onClick={onToggleTheme}
-              >
-                {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
-                {dark ? "Light mode" : "Dark mode"}
-              </button>
-              <button
-                type="button"
-                className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
-                onClick={onSignOut}
-              >
-                <LogOut className="size-5" />
-                Sign out
-              </button>
-            </div>
-          ) : (
+      <button
+        type="button"
+        className={`fab-scrim fixed inset-0 z-40 bg-[var(--overlay)] ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        aria-label="Close menu"
+        aria-hidden={!open}
+        tabIndex={open ? 0 : -1}
+        onClick={() => setOpen(false)}
+      />
+      <div data-open={open} className="fab-menu welm-rim welm-floating border-0 bg-[var(--button-fill)] text-foreground">
+        <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
+          <div className="fab-menu-panel flex flex-col" aria-hidden={!open}>
+            <p className="flex h-16 items-center px-4 text-base font-medium">Signed in as {name}</p>
             <button
               type="button"
-              className="flex size-16 items-center justify-center"
-              aria-label="Open menu"
-              aria-expanded={false}
-              onClick={() => setOpen(true)}
+              className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
+              tabIndex={open ? 0 : -1}
+              onClick={() => {
+                setOpen(false);
+                onHistory();
+              }}
             >
-              <Menu className="size-6" />
+              <History className="size-5" />
+              History
             </button>
-          )}
+            <button
+              type="button"
+              className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
+              tabIndex={open ? 0 : -1}
+              onClick={onToggleTheme}
+            >
+              {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+              {dark ? "Light mode" : "Dark mode"}
+            </button>
+            <button
+              type="button"
+              className="welm-rule flex h-16 w-full items-center gap-3 px-4 text-left text-base font-medium active:bg-[var(--button-press)]"
+              tabIndex={open ? 0 : -1}
+              onClick={onSignOut}
+            >
+              <LogOut className="size-5" />
+              Sign out
+            </button>
+          </div>
+          <button
+            type="button"
+            className="fab-menu-icon absolute bottom-0 left-0 flex size-16 items-center justify-center"
+            aria-label="Open menu"
+            aria-expanded={open}
+            tabIndex={open ? -1 : 0}
+            onClick={() => setOpen(true)}
+          >
+            <Menu className="size-6" />
+          </button>
         </div>
       </div>
     </>
@@ -578,7 +574,7 @@ function LedgerScreen({
 
       </PullToRefresh>
       <div className="relative z-10 shrink-0 bg-background px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-        <div className="relative flex items-end justify-end">
+        <div className="@container relative flex items-end justify-end">
           <AccountMenu
             name={ledger.me.name}
             dark={dark}
@@ -590,7 +586,10 @@ function LedgerScreen({
             size="icon"
             className={fabClass}
             aria-label="Add expense"
-            onClick={() => openExpense("new")}
+            onClick={() => {
+              primeAmountKeyboard();
+              openExpense("new");
+            }}
           >
             <Plus className="size-6" />
           </Button>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { closeExpense } from "@/lib/nav";
+import { closeExpense, takeAmountKeyboard } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -203,11 +203,19 @@ function ExpenseForm({
   const [drawer, setDrawer] = useState<"currency" | null>(null);
   const [currencyQuery, setCurrencyQuery] = useState("");
   const [shareDraft, setShareDraft] = useState<{ id: string; text: string } | null>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
   const people = orderedPeople(ledger.people);
   const first = people[0];
   const second = people[1];
   const amountMinor = parseMinor(form.amount, form.currency);
   const split = sharesFor(amountMinor, form.percent, form.firstShareMinor, first?.id, second?.id);
+  useEffect(() => {
+    if (draft.id) return;
+    const field = amountRef.current;
+    if (!field) return;
+    takeAmountKeyboard(field);
+  }, [draft.id]);
+
   const currencies = CURRENCIES.filter((currency) => {
     const needle = currencyQuery.trim().toLowerCase();
     if (!needle) return true;
@@ -324,6 +332,7 @@ function ExpenseForm({
               <span className="flex items-baseline justify-end">
                 <span className="text-base font-normal">{currencySymbol(form.currency)}</span>
                 <input
+                  ref={amountRef}
                   id="txn-amount"
                   name="txn-amount"
                   inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}

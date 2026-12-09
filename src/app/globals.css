@@ -241,10 +241,60 @@
 .welm-page-in {
   transform: translateX(0);
 }
+/* The account button grows into its menu. The rows stay at their final size and
+   are revealed by the clip, so the text does not reflow while the box moves. */
+.fab-menu {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 2rem;
+  transition:
+    width 420ms cubic-bezier(0.4, 0, 0.2, 1),
+    height 420ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-radius 420ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fab-menu[data-open="true"] {
+  width: calc(100% - 5.5rem);
+  height: 16rem;
+  border-radius: 16px;
+}
+.fab-menu-icon {
+  transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fab-menu[data-open="true"] .fab-menu-icon {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 100ms;
+}
+.fab-menu-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 16rem;
+  width: calc(100cqi - 5.5rem);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.fab-menu[data-open="true"] .fab-menu-panel {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 80ms;
+}
+.fab-scrim {
+  transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
 @media (prefers-reduced-motion: reduce) {
   .welm-sheet,
   .welm-overlay,
-  .welm-page {
+  .welm-page,
+  .fab-menu,
+  .fab-menu-icon,
+  .fab-menu-panel,
+  .fab-scrim {
     transition: none;
   }
 }
