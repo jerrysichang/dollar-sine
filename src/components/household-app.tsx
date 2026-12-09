@@ -476,10 +476,6 @@ function LedgerScreen({
           has been changed.
         </p>
       ) : null}
-      <header className="mb-6">
-        <p className="welm-copy font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
-      </header>
-
       <section className={`${cardClass} p-5`}>
         {lines.length === 0 ? (
           <>
