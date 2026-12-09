@@ -334,10 +334,8 @@ function LoginScreen({
               role="radio"
               aria-checked={selected}
               onClick={() => setPersonId(person.id)}
-              className={`welm-rim h-16 rounded-[16px] border px-3 text-base font-medium shadow-[var(--shadow-button)] dark:shadow-none ${
-                selected
-                  ? "welm-selected border-[var(--border-strong)] bg-[var(--button-fill)] text-foreground"
-                  : "border-[var(--button-border)] bg-[var(--button-fill)] text-muted-foreground"
+              className={`welm-rim h-16 rounded-[16px] border-0 bg-[var(--button-fill)] px-3 text-base font-medium shadow-none ${
+                selected ? "text-foreground" : "text-muted-foreground"
               }`}
             >
               {person.name}
@@ -618,7 +616,7 @@ function TransactionRow({
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full items-center gap-3 px-4 py-3 text-left active:opacity-70 dark:active:opacity-65 ${divided ? "border-b border-[var(--divider)]" : ""}`}
+      className={`flex w-full items-center gap-3 px-4 py-3 text-left active:opacity-70 dark:active:opacity-65 ${divided ? "welm-rule-b" : ""}`}
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm leading-[18px] font-medium text-muted-foreground">{dayLabel(item.date)}</span>
@@ -827,7 +825,7 @@ function PaymentSheet({
         {confirming ? (
           <Button
             variant="outline"
-            className="h-12 rounded-full border-destructive text-destructive"
+            className={`${buttonClass} text-destructive!`}
             onClick={() => void remove()}
             disabled={busy}
           >

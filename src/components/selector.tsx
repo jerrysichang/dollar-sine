@@ -18,12 +18,15 @@ export function Selector({
   value,
   onChange,
   size = "large",
+  onCard = false,
 }: {
   label: string;
   options: SelectorOption[];
   value: string;
   onChange: (value: string) => void;
   size?: "large" | "medium";
+  /** Dark track steps under the card when the control already sits on one. */
+  onCard?: boolean;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -90,6 +93,8 @@ export function Selector({
         setHolding(false);
       }}
       onKeyDown={onKeyDown}
+      data-size={size}
+      data-on-card={onCard ? "" : undefined}
       className={`welm-selector relative flex touch-pan-y rounded-full p-1 ${size === "large" ? "h-16" : "h-12"}`}
     >
       <div

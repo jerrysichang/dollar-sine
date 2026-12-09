@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Selector } from "@/components/selector";
+import { SplitSlider } from "@/components/slider";
 import { buttonClass, cardClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
 import {
   CURRENCIES,
@@ -173,9 +174,9 @@ export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
 
 
 const ctaButtonClass =
-  "welm-rim welm-cta h-16 flex-1 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! px-6 text-base! font-medium text-foreground! hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! disabled:shadow-none";
+  "welm-rim welm-cta h-16 flex-1 rounded-full border-0! bg-[var(--button-fill)]! px-6 text-base! font-medium text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
 const ctaIconClass =
-  "welm-rim welm-cta size-16 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! text-foreground! hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]!";
+  "welm-rim welm-cta size-16 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0";
 
 function dateLabel(iso: string): string {
   const date = new Date(`${iso}T12:00:00`);
@@ -297,6 +298,7 @@ function ExpenseForm({
             <div className="w-[min(100%,13.5rem)]">
               <Selector
                 size="medium"
+                onCard
                 label="Paid by"
                 value={form.paidBy}
                 onChange={(paidBy) => setForm({ ...form, paidBy })}
@@ -304,7 +306,7 @@ function ExpenseForm({
               />
             </div>
           </div>
-          <div className="flex min-h-14 items-center gap-4 border-t border-[var(--divider)] px-4">
+          <div className="welm-rule flex min-h-14 items-center gap-4 px-4">
             <label htmlFor="expense-name" className="shrink-0 text-base font-medium">
               Name
             </label>
@@ -316,7 +318,7 @@ function ExpenseForm({
               className="min-w-0 flex-1 bg-transparent text-right text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
-          <div className="flex min-h-14 items-center justify-between gap-4 border-t border-[var(--divider)] px-4">
+          <div className="welm-rule flex min-h-14 items-center justify-between gap-4 px-4">
             <span className="shrink-0 text-base font-medium">Date</span>
             <button
               type="button"
@@ -326,7 +328,7 @@ function ExpenseForm({
               {dateLabel(form.spentOn)}
             </button>
           </div>
-          <div className="flex min-h-14 items-center justify-between gap-3 border-t border-[var(--divider)] px-4">
+          <div className="welm-rule flex min-h-14 items-center justify-between gap-3 px-4">
             <label htmlFor="amount" className="shrink-0 text-base font-medium">
               Amount
             </label>
@@ -386,30 +388,12 @@ function ExpenseForm({
                 );
               })}
             </div>
-            <input
-              className="mt-5 h-8 w-full cursor-pointer"
-              style={{ accentColor: "var(--foreground)" }}
-              type="range"
-              min={0}
-              max={100}
-              step={10}
+            <SplitSlider
               value={form.percent}
-              aria-label={`${first.name}'s share of the expense`}
-              aria-valuetext={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
-              onChange={(event) =>
-                setForm({ ...form, percent: Math.max(0, Math.min(100, Number(event.target.value))) })
-              }
+              onChange={(percent) => setForm({ ...form, percent })}
+              label={`${first.name}'s share of the expense`}
+              valueText={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
             />
-            <div className="mt-1 flex justify-between px-1" aria-hidden>
-              {Array.from({ length: 11 }, (_, index) => (
-                <span
-                  key={index}
-                  className={`size-1.5 rounded-full ${
-                    index * 10 === form.percent ? "bg-foreground" : "bg-[var(--divider)]"
-                  }`}
-                />
-              ))}
-            </div>
           </div>
         ) : null}
 
@@ -421,7 +405,7 @@ function ExpenseForm({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-12 rounded-full border-destructive px-5 text-destructive"
+                  className={`${buttonClass} text-destructive!`}
                   onClick={() => void remove()}
                   disabled={busy}
                 >
@@ -508,16 +492,16 @@ function ExpenseForm({
             {currencies.length === 0 ? (
               <p className="py-6 text-base text-muted-foreground">No currency matches “{currencyQuery.trim()}”.</p>
             ) : (
-              currencies.map((currency) => {
+              currencies.map((currency, index) => {
                 const selected = currency.code === form.currency;
                 return (
                   <button
                     key={currency.code}
                     type="button"
                     onClick={() => chooseCurrency(currency.code)}
-                    className={`flex w-full items-center justify-between gap-3 border-b border-[var(--divider)] py-3 text-left last:border-b-0 ${
-                      selected ? "font-medium" : "font-normal"
-                    }`}
+                    className={`flex w-full items-center justify-between gap-3 py-3 text-left ${
+                      index === 0 ? "" : "welm-rule"
+                    } ${selected ? "font-medium" : "font-normal"}`}
                   >
                     <span className="min-w-0">
                       <span className="block text-base">{currency.code}</span>
