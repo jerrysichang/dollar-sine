@@ -3,7 +3,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 const INSET = 4;
-const THUMB = 24;
 const STOPS = [0, 20, 25, 33, 40, 50, 60, 66, 75, 80, 100];
 const DOTS = [25, 50, 75];
 
@@ -18,8 +17,8 @@ function stepStop(value: number, direction: 1 | -1): number {
 }
 
 /**
- * Split slider drawn with the selector's track and thumb.
- * The thumb glides between the share stops on the same settle curve.
+ * Split slider drawn with the selector's track. The fill is the active thumb,
+ * growing from the left instead of a circle sliding along the bar.
  */
 export function SplitSlider({
   value,
@@ -39,9 +38,9 @@ export function SplitSlider({
   function percentAt(clientX: number): number {
     const rect = trackRef.current?.getBoundingClientRect();
     if (!rect) return nearestStop(shown);
-    const travel = rect.width - INSET * 2 - THUMB;
+    const travel = rect.width - INSET * 2;
     if (travel <= 0) return nearestStop(shown);
-    const along = clientX - rect.left - INSET - THUMB / 2;
+    const along = clientX - rect.left - INSET;
     return nearestStop((along / travel) * 100);
   }
 
@@ -76,7 +75,7 @@ export function SplitSlider({
     }
   }
 
-  const left = `calc(${INSET}px + (100% - ${INSET * 2 + THUMB}px) * ${shown / 100})`;
+  const fill = `calc((100% - ${INSET * 2}px) * ${shown / 100})`;
 
   return (
     <div className="mt-5">
@@ -97,9 +96,11 @@ export function SplitSlider({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
-        className="welm-selector welm-slider relative cursor-pointer touch-none rounded-full outline-none"
+        className="welm-selector welm-slider relative cursor-pointer touch-none rounded-[12px] outline-none"
       >
-        <div aria-hidden className="welm-thumb pointer-events-none absolute rounded-full" style={{ left }} />
+        {shown > 0 ? (
+          <div aria-hidden className="welm-thumb pointer-events-none absolute rounded-[8px]" style={{ width: fill }} />
+        ) : null}
       </div>
       <div className="relative mt-3 h-1" aria-hidden>
         {DOTS.map((dot) => (
@@ -108,7 +109,7 @@ export function SplitSlider({
             className={`absolute size-1 -translate-x-1/2 rounded-full ${
               shown === dot ? "bg-foreground" : "bg-[var(--selector-muted)]"
             }`}
-            style={{ left: `calc(${INSET + THUMB / 2}px + (100% - ${INSET * 2 + THUMB}px) * ${dot / 100})` }}
+            style={{ left: `calc(${INSET}px + (100% - ${INSET * 2}px) * ${dot / 100})` }}
           />
         ))}
       </div>

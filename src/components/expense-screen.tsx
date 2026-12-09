@@ -423,22 +423,20 @@ function ExpenseForm({
                 const share = split?.[personIndex]?.shareCents ?? null;
                 const firstPercent = split && amountMinor != null ? percentFromShare(split[0].shareCents, amountMinor) : form.percent;
                 const percent = personIndex === 0 ? firstPercent : 100 - firstPercent;
-                const filled = personIndex === 0;
                 const editing = shareDraft?.id === person.id;
                 const shareText = editing ? shareDraft.text : share == null ? "" : minorToInput(share, form.currency);
                 return (
                   <div key={person.id} className="min-w-0">
                     <p className="mb-2 truncate text-base font-medium">{person.name}</p>
                     <div
-                      className={`flex w-full items-center rounded-full px-3 py-1.5 text-sm font-medium tabular-nums ${
-                        filled
-                          ? "bg-foreground text-background"
-                          : "text-foreground shadow-[inset_0_0_0_0.5px_var(--divider)]"
-                      }`}
+                      className="welm-selector flex h-14 gap-1 rounded-[12px] p-1 text-base font-medium text-foreground tabular-nums"
+                      data-size="medium"
+                      data-on-card=""
                     >
-                      <span className="w-11 shrink-0 text-right">{percent}%</span>
-                      <span className="mx-2 h-4 w-px shrink-0 bg-current opacity-40" />
-                      <label className="ml-auto flex items-center">
+                      <div className="welm-thumb relative flex w-14 shrink-0 items-center justify-center rounded-[8px]">
+                        {percent}%
+                      </div>
+                      <label className="welm-thumb relative flex min-w-0 flex-1 items-center justify-end rounded-[8px] px-2">
                         <span className="shrink-0">{currencySymbol(form.currency)}</span>
                         <input
                           inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
