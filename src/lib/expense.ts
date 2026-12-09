@@ -47,6 +47,9 @@ export function parseExpenseInput(
   ) {
     return { ok: false, error: "That share doesn't fit the total." };
   }
+  if (otherShareMinor === 0) {
+    return { ok: false, error: "Give the other person part of this expense." };
+  }
   if (!dateInRange(spentOn)) return { ok: false, error: "Choose a real date." };
   if (!paidBy) return { ok: false, error: "Choose who paid." };
 

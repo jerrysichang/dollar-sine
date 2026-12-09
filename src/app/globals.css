@@ -213,6 +213,11 @@
   position: fixed;
   box-shadow: inset 0 0 0 0.5px var(--card-border);
 }
+/* Headings and loose text sit one card padding past the page gutter, plus the
+   hairline, so they line up with text inside a card. Boxes stay on the gutter. */
+.welm-copy {
+  padding-inline: calc(1rem + 0.5px);
+}
 /* Rules inside a card. A CSS border snaps to 1px, which is twice Welm's thin stroke. */
 .welm-rule {
   box-shadow: inset 0 0.5px 0 0 var(--divider);

@@ -103,15 +103,15 @@ export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden px-4 pt-[max(1rem,env(safe-area-inset-top))]">
       {vault.status === "error" ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 pb-8">
-          <h1 className="font-heading text-[28px] leading-[34px] font-bold">The expense didn’t load</h1>
+          <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">The expense didn’t load</h1>
           <Button className={buttonClass} onClick={closeExpense}>
             Back to the tab
           </Button>
         </div>
       ) : missing ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 pb-8">
-          <h1 className="font-heading text-[28px] leading-[34px] font-bold">That expense is gone</h1>
-          <p className="text-base leading-[22px] font-normal text-muted-foreground">
+          <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">That expense is gone</h1>
+          <p className="welm-copy text-base leading-[22px] font-normal text-muted-foreground">
             It was deleted, or it never belonged to this household.
           </p>
           <Button className={buttonClass} onClick={closeExpense}>
@@ -120,7 +120,7 @@ export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
         </div>
       ) : !ledger ? (
         <div className="flex min-h-0 flex-1 flex-col justify-end pb-8" aria-live="polite">
-          <p className="font-heading text-[28px] leading-[34px] font-bold">Opening the expense…</p>
+          <p className="welm-copy font-heading text-[28px] leading-[34px] font-bold">Opening the expense…</p>
         </div>
       ) : (
         <ExpenseForm
@@ -199,6 +199,7 @@ function ExpenseForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [drawer, setDrawer] = useState<"currency" | null>(null);
   const [currencyQuery, setCurrencyQuery] = useState("");
   const [shareDraft, setShareDraft] = useState<{ id: string; text: string } | null>(null);
@@ -228,6 +229,15 @@ function ExpenseForm({
     const shares = sharesFor(minor, form.percent, form.firstShareMinor, first.id, second.id) ?? [];
     const other = form.paidBy === first.id ? second : first;
     const otherShareMinor = shares.find((share) => share.personId === other.id)?.shareCents ?? 0;
+    if (!form.description.trim()) {
+      setError("Name the expense in a few words.");
+      return;
+    }
+    if (otherShareMinor <= 0) {
+      setError("");
+      setBlocked(true);
+      return;
+    }
     setBusy(true);
     setError("");
     const payload = {
@@ -301,7 +311,7 @@ function ExpenseForm({
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={onSubmit}>
-      <h1 className="font-heading shrink-0 pt-2 pb-6 text-[28px] leading-[34px] font-bold">
+      <h1 className="welm-copy font-heading shrink-0 pt-2 pb-6 text-[28px] leading-[34px] font-bold">
         {form.id ? "Edit expense" : "Add expense"}
       </h1>
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -437,7 +447,7 @@ function ExpenseForm({
 
         {form.id ? (
           <div className="mt-8">
-            <p className="text-base font-medium">Controls</p>
+            <p className="welm-copy text-base font-medium">Controls</p>
             <div className="mt-3">
               {confirming ? (
                 <Button
@@ -470,7 +480,7 @@ function ExpenseForm({
 
       <div className="flex shrink-0 flex-col gap-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {error ? (
-          <p className="text-sm text-destructive" role="alert">
+          <p className="welm-copy text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
@@ -483,6 +493,27 @@ function ExpenseForm({
           </Button>
         </div>
       </div>
+
+      <Dialog
+        open={blocked}
+        onOpenChange={(open) => {
+          if (!open) setBlocked(false);
+        }}
+      >
+        <DialogContent className={sheetClass} showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle className="font-heading text-[21px] font-bold">This isn’t shared</DialogTitle>
+            <DialogDescription className="text-base leading-[22px] font-normal">
+              {people.find((person) => person.id === form.paidBy)?.name ?? "They"} paid this and is taking all of it.
+              Give {form.paidBy === first?.id ? second?.name : first?.name} some of the split, or it doesn’t change what
+              anyone owes.
+            </DialogDescription>
+          </DialogHeader>
+          <Button type="button" className={buttonClass} onClick={() => setBlocked(false)}>
+            OK
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={drawer === "currency"}

@@ -155,7 +155,7 @@ export function HouseholdApp() {
 function LoadingState() {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-end overflow-y-auto pb-8" aria-live="polite">
-      <p className="font-heading text-[28px] leading-[34px] font-bold">Opening the tab…</p>
+      <p className="welm-copy font-heading text-[28px] leading-[34px] font-bold">Opening the tab…</p>
     </div>
   );
 }
@@ -171,14 +171,14 @@ function ErrorState({
 }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-y-auto pb-8">
-      <h1 className="font-heading text-[28px] leading-[34px] font-bold">The tab didn’t load</h1>
+      <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">The tab didn’t load</h1>
       {phoneCopy ? (
-        <p className="text-base leading-[22px] font-normal text-muted-foreground">
+        <p className="welm-copy text-base leading-[22px] font-normal text-muted-foreground">
           The live tab didn’t answer. This phone still has a copy from {savedWhen(phoneCopy.createdAt)}. Opening it
           doesn’t change anything.
         </p>
       ) : (
-        <p className="text-base leading-[22px] font-normal text-muted-foreground">
+        <p className="welm-copy text-base leading-[22px] font-normal text-muted-foreground">
           Check the connection and try again. Saved copies stay on the shared tab and on this phone.
         </p>
       )}
@@ -197,7 +197,7 @@ function ErrorState({
 function Wordmark({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () => void }) {
   return (
     <div className="mb-8 flex items-center justify-between">
-      <p className="font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
+      <p className="welm-copy font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
       <Button
         variant="outline"
         size="icon"
@@ -243,8 +243,8 @@ function SetupScreen({
   return (
     <form className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onSubmit={onSubmit}>
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
-      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Start the household</h1>
-      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
+      <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">Start the household</h1>
+      <p className="welm-copy mt-2 text-base leading-[22px] font-normal text-muted-foreground">
         Two names and one shared password. This tab is separate from 103e9, so use a different password than that sync phrase.
       </p>
       <div className="mt-8 flex flex-col gap-4">
@@ -260,7 +260,7 @@ function SetupScreen({
         />
       </div>
       {error ? (
-        <p className="mt-4 text-sm text-destructive" role="alert">
+        <p className="welm-copy mt-4 text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
@@ -306,15 +306,15 @@ function GateScreen({
   return (
     <form className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onSubmit={onSubmit}>
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
-      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Open the tab</h1>
-      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
+      <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">Open the tab</h1>
+      <p className="welm-copy mt-2 text-base leading-[22px] font-normal text-muted-foreground">
         The password you both share for expenses. It is separate from the 103e9 sync phrase.
       </p>
       <div className="mt-8">
         <Field label="Password" value={password} onChange={setPassword} type="password" autoComplete="current-password" />
       </div>
       {error ? (
-        <p className="mt-4 text-sm text-destructive" role="alert">
+        <p className="welm-copy mt-4 text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
@@ -342,8 +342,8 @@ function PickScreen({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
-      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Who’s adding?</h1>
-      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">This phone will remember the choice.</p>
+      <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">Who’s adding?</h1>
+      <p className="welm-copy mt-2 text-base leading-[22px] font-normal text-muted-foreground">This phone will remember the choice.</p>
       <div className="mt-8 grid grid-cols-2 gap-3">
         {people.map((person) => (
           <button
@@ -483,13 +483,13 @@ function LedgerScreen({
       ) : (
       <>
       {phoneCopyAt ? (
-        <p className="mb-4 text-sm leading-[18px] font-medium text-muted-foreground">
+        <p className="welm-copy mb-4 text-sm leading-[18px] font-medium text-muted-foreground">
           This is the copy saved on this phone at {savedWhen(phoneCopyAt)}. The live tab didn’t load, so nothing here
           has been changed.
         </p>
       ) : null}
       <header className="mb-6">
-        <p className="font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
+        <p className="welm-copy font-heading text-[21px] leading-[26px] font-bold">Expenses</p>
       </header>
 
       <section className={`${cardClass} p-5`}>
@@ -517,7 +517,7 @@ function LedgerScreen({
       </section>
 
       <div className="mt-8 mb-3 flex items-center justify-between gap-3">
-        <h2 className="font-heading text-[21px] leading-[26px] font-bold">Transactions</h2>
+        <h2 className="welm-copy font-heading text-[21px] leading-[26px] font-bold">Transactions</h2>
         <Button
           variant="outline"
           size="icon"
@@ -545,7 +545,7 @@ function LedgerScreen({
 
       <section className="flex flex-col pb-2">
         {ledger.expenses.length === 0 && ledger.settlements.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 py-6">
+          <div className="welm-copy flex flex-col items-start gap-3 py-6">
             <span className="flex size-12 items-center justify-center rounded-[16px] bg-muted text-foreground">
               <Receipt />
             </span>
@@ -555,7 +555,7 @@ function LedgerScreen({
             </p>
           </div>
         ) : activity.length === 0 ? (
-          <p className="py-6 text-base text-muted-foreground">Nothing matches “{query.trim()}”.</p>
+          <p className="welm-copy py-6 text-base text-muted-foreground">Nothing matches “{query.trim()}”.</p>
         ) : (
           <div className={`${cardClass} overflow-hidden`}>
             {activity.map((item, index) => (
@@ -761,8 +761,8 @@ function HistoryPanel({ ledger, onClose }: { ledger: Ledger; onClose: () => void
     const activity = buildActivity(openedLedger);
     return (
       <div>
-        <h1 className="font-heading text-[28px] leading-[34px] font-bold">{opened.summary}</h1>
-        <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
+        <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">{opened.summary}</h1>
+        <p className="welm-copy mt-2 text-base leading-[22px] font-normal text-muted-foreground">
           Saved {savedWhen(opened.createdAt)} by {opened.personName}. This is a past copy. The live tab is unchanged.
         </p>
         <section className={`${cardClass} mt-6 p-5`}>
@@ -778,9 +778,9 @@ function HistoryPanel({ ledger, onClose }: { ledger: Ledger; onClose: () => void
             </div>
           )}
         </section>
-        <h2 className="font-heading mt-8 mb-3 text-[21px] leading-[26px] font-bold">Transactions then</h2>
+        <h2 className="welm-copy font-heading mt-8 mb-3 text-[21px] leading-[26px] font-bold">Transactions then</h2>
         {activity.length === 0 ? (
-          <p className="text-base text-muted-foreground">Nothing had been shared yet.</p>
+          <p className="welm-copy text-base text-muted-foreground">Nothing had been shared yet.</p>
         ) : (
           <div className={`${cardClass} overflow-hidden`}>
             {activity.map((item, index) => (
@@ -814,12 +814,12 @@ function HistoryPanel({ ledger, onClose }: { ledger: Ledger; onClose: () => void
 
   return (
     <div>
-      <h1 className="font-heading text-[28px] leading-[34px] font-bold">History</h1>
-      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
+      <h1 className="welm-copy font-heading text-[28px] leading-[34px] font-bold">History</h1>
+      <p className="welm-copy mt-2 text-base leading-[22px] font-normal text-muted-foreground">
         Newest first. Open a row to see the tab as it was then. The live expenses stay as they are.
       </p>
       {entries.length === 0 ? (
-        <p className="mt-6 text-base text-muted-foreground">Nothing has been saved yet.</p>
+        <p className="welm-copy mt-6 text-base text-muted-foreground">Nothing has been saved yet.</p>
       ) : (
         <div className={`${cardClass} mt-6 overflow-hidden`}>
           {entries.map((entry, index) => (
@@ -866,7 +866,7 @@ function Field({
   const id = label.toLowerCase().replace(/\s+/g, "-");
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label className="welm-copy" htmlFor={id}>{label}</Label>
       <Input
         id={id}
         className={fieldClass}
@@ -876,7 +876,7 @@ function Field({
         autoComplete={autoComplete}
         onChange={(event) => onChange(event.target.value)}
       />
-      {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="welm-copy text-sm text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
