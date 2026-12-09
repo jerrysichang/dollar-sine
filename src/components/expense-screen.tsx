@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 import { Trash2, X } from "lucide-react";
+import { closeExpense } from "@/lib/nav";
+import { useVault } from "@/components/vault-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -55,20 +56,6 @@ type Draft = {
   spentOn: string;
 };
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: init?.body ? { "content-type": "application/json", ...init.headers } : init?.headers,
-  });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) {
-    const error = new Error(data.error || "Something went wrong.") as Error & { status?: number };
-    error.status = res.status;
-    throw error;
-  }
-  return data;
-}
-
 function orderedPeople(people: Person[]): Person[] {
   return [...people].sort((a, b) => a.sortOrder - b.sortOrder);
 }
@@ -107,43 +94,17 @@ function draftFor(ledger: Ledger, expenseId?: string): Draft {
   return expense ? draftFrom(expense, ledger.people) : blankDraft(ledger.me.id);
 }
 
-function leave(router: ReturnType<typeof useRouter>) {
-  if (window.history.length > 1) router.back();
-  else router.push("/");
-}
-
 export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
-  const router = useRouter();
-  const [ledger, setLedger] = useState<Ledger | null>(null);
-  const [missing, setMissing] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    api<Ledger>("/api/ledger")
-      .then((data) => {
-        if (cancelled) return;
-        if (expenseId && !data.expenses.some((expense) => expense.id === expenseId)) {
-          setMissing(true);
-        }
-        setLedger(data);
-      })
-      .catch((error: Error & { status?: number }) => {
-        if (cancelled) return;
-        if (error.status === 401) router.replace("/");
-        else setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [expenseId, router]);
+  const vault = useVault();
+  const ledger = vault.status === "ready" ? vault.ledger : null;
+  const missing = Boolean(ledger && expenseId && !ledger.expenses.some((expense) => expense.id === expenseId));
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      {failed ? (
+      {vault.status === "error" ? (
         <div className="flex min-h-0 flex-1 flex-col justify-center gap-4 pb-8">
           <h1 className="font-heading text-[28px] leading-[34px] font-bold">The expense didn’t load</h1>
-          <Button className={buttonClass} onClick={() => router.push("/")}>
+          <Button className={buttonClass} onClick={closeExpense}>
             Back to the tab
           </Button>
         </div>
@@ -153,7 +114,7 @@ export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
           <p className="text-base leading-[22px] font-normal text-muted-foreground">
             It was deleted, or it never belonged to this household.
           </p>
-          <Button className={buttonClass} onClick={() => router.push("/")}>
+          <Button className={buttonClass} onClick={closeExpense}>
             Back to the tab
           </Button>
         </div>
@@ -166,8 +127,8 @@ export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
           key={expenseId ?? "new"}
           ledger={ledger}
           draft={draftFor(ledger, expenseId)}
-          onClose={() => leave(router)}
-          onDone={() => router.replace("/")}
+          onClose={closeExpense}
+          onDone={closeExpense}
         />
       )}
     </div>
@@ -233,6 +194,7 @@ function ExpenseForm({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const vault = useVault();
   const [form, setForm] = useState(draft);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -277,11 +239,7 @@ function ExpenseForm({
       spentOn: form.spentOn,
     };
     try {
-      if (form.id) {
-        await api(`/api/expenses/${form.id}`, { method: "PATCH", body: JSON.stringify(payload) });
-      } else {
-        await api("/api/expenses", { method: "POST", body: JSON.stringify(payload) });
-      }
+      await vault.saveExpense(payload, form.id);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't save that expense.");
@@ -294,7 +252,7 @@ function ExpenseForm({
     setBusy(true);
     setError("");
     try {
-      await api(`/api/expenses/${form.id}`, { method: "DELETE" });
+      await vault.removeExpense(form.id);
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't remove that expense.");

@@ -1,6 +1,8 @@
 # Expenses
 
-A phone-first household tab for two people. You share one password, add what either of you paid, and split it anywhere from all yours to all theirs. Each expense keeps its own currency, so a dollar dinner and a euro train stay on separate balances. Either person can record a payment against one of those balances.
+A phone-first household tab for two people. You share one password, add what either of you paid, and split it anywhere from all yours to all theirs. Each expense keeps its own currency. Either person can record a payment against one of those balances.
+
+The tab is separate from 103e9. It uses the same Firebase project, in its own document, and a different password from the 103e9 sync phrase. GitHub Pages hosts the site. The ledger is not in this repository.
 
 The look follows the Welm design system: warm stone surfaces, Inter for text, Plus Jakarta Sans for titles, and pill buttons.
 
@@ -11,18 +13,12 @@ npm install
 npm run dev
 ```
 
-Open the local URL the dev server prints. The first visit asks for both names and a shared password (at least 8 characters). After that, each phone signs in by picking a name and entering that password. The amount on a new expense can be any major currency.
+Open the local URL the dev server prints. The first visit can start a new tab: two names and a shared password of at least 8 characters. After that, each phone opens the same tab with that password and picks a name.
 
-Local data is stored in a `.pglite` folder. With `DATABASE_URL` set, the app uses Postgres and applies the files in `migrations/` on startup.
+## On a phone
 
-## Free host
+A GitHub Actions workflow publishes the site from `main`. Once GitHub Pages is turned on, both phones open [https://jerrysichang.github.io/dollar-sine/](https://jerrysichang.github.io/dollar-sine/).
 
-[Railway](https://railway.com) has a $0 plan with $5 of usage a month, which is enough for two people. Create a project, add Postgres, and deploy this repo. Set the app’s `DATABASE_URL` to the private URL of that database. The first visit on a phone asks for both names and the shared password. After a few quiet minutes the free service sleeps, and the next open takes a moment to wake. The ledger stays stored.
+This repository is private. GitHub's free plan serves Pages for a public repository, which is how 103e9 is hosted. The ledger is not in the repository. The first phone starts the tab. The second phone opens it with the same password and picks the other name.
 
-## What’s included
-
-- Household setup and a shared password, stored as a scrypt hash
-- A session that stays on the phone
-- Expenses with a payer, a date, a currency, and a split from 0% to 100%
-- A balance in each currency, and settle-up payments in that same list
-- Light and dark, following the Welm stone palette
+Every expense and payment keeps a saved copy. History, in the round menu, opens a past copy without changing the live tab. This phone also keeps the last copy it loaded.

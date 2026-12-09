@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
-import { latestPhoneCopy, readPhoneCopies, rememberPhoneCopy, type PhoneCopy } from "@/lib/phone-copy";
+import { openExpense } from "@/lib/nav";
+import { useVault } from "@/components/vault-provider";
+import { viewSnapshot, type Snapshot } from "@/lib/vault";
+import type { PhoneCopy } from "@/lib/phone-copy";
 import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,15 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  CURRENCIES,
-  formatMoney,
-  formatSigned,
-  minorExponent,
-  minorToInput,
-  parseMinor,
-  todayIso,
-} from "@/lib/money";
+import { formatMoney, formatSigned, minorExponent, minorToInput, parseMinor } from "@/lib/money";
 import { expenseEffect, settlementEffect } from "@/lib/split";
 
 type Person = { id: string; name: string; sortOrder: number };
@@ -53,14 +47,9 @@ type Ledger = {
   expenses: Expense[];
   settlements: Settlement[];
   balances: Record<string, Record<string, number>>;
+  snapshots?: Snapshot[];
   savedAs?: { summary: string; createdAt: string } | null;
 };
-type Session =
-  | { status: "loading" }
-  | { status: "error"; phoneCopy: PhoneCopy | null }
-  | { status: "setup" }
-  | { status: "login"; people: Person[] }
-  | { status: "ready"; ledger: Ledger; phoneCopyAt?: string };
 
 type OpenBalance = { currency: string; mine: number };
 
@@ -82,16 +71,6 @@ function toggleThemeStore() {
   themeListeners.forEach((listener) => listener());
 }
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    ...init,
-    headers: init?.body ? { "content-type": "application/json", ...init.headers } : init?.headers,
-  });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || "Something went wrong.");
-  return data;
-}
-
 function savedWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", {
     day: "numeric",
@@ -100,11 +79,6 @@ function savedWhen(iso: string): string {
     hour: "numeric",
     minute: "2-digit",
   });
-}
-
-function readyFromLive(ledger: Ledger): Session {
-  rememberPhoneCopy(ledger);
-  return { status: "ready", ledger };
 }
 
 function dayLabel(iso: string): string {
@@ -135,82 +109,42 @@ function balanceParts(ledger: Ledger): { lead: string; money: string }[] {
 }
 
 export function HouseholdApp() {
-  const [session, setSession] = useState<Session>({ status: "loading" });
+  const vault = useVault();
   const dark = useSyncExternalStore(subscribeTheme, readDark, () => false);
-
-  const loadSession = useCallback(async () => {
-    try {
-      const data = await api<{ setup: boolean; people?: Person[]; me?: Person | null }>("/api/session");
-      if (!data.setup) {
-        setSession({ status: "setup" });
-        return;
-      }
-      if (!data.me) {
-        setSession({ status: "login", people: data.people ?? [] });
-        return;
-      }
-      const ledger = await api<Ledger>("/api/ledger");
-      setSession(readyFromLive(ledger));
-    } catch {
-      setSession({ status: "error", phoneCopy: latestPhoneCopy() });
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    api<{ setup: boolean; people?: Person[]; me?: Person | null }>("/api/session")
-      .then(async (data) => {
-        if (cancelled) return;
-        if (!data.setup) {
-          setSession({ status: "setup" });
-          return;
-        }
-        if (!data.me) {
-          setSession({ status: "login", people: data.people ?? [] });
-          return;
-        }
-        const ledger = await api<Ledger>("/api/ledger");
-        if (!cancelled) setSession(readyFromLive(ledger));
-      })
-      .catch(() => {
-        if (!cancelled) setSession({ status: "error", phoneCopy: latestPhoneCopy() });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   return (
     <div className="mx-auto flex h-dvh w-full max-w-md flex-col overflow-hidden px-4 pt-[max(1rem,env(safe-area-inset-top))]">
-      {session.status === "loading" ? <LoadingState /> : null}
-      {session.status === "error" ? (
-        <ErrorState
-          phoneCopy={session.phoneCopy}
-          onRetry={() => void loadSession()}
-          onOpenCopy={() => {
-            if (!session.phoneCopy) return;
-            setSession({
-              status: "ready",
-              ledger: session.phoneCopy.ledger as Ledger,
-              phoneCopyAt: session.phoneCopy.createdAt,
-            });
-          }}
-        />
+      {vault.status === "loading" ? <LoadingState /> : null}
+      {vault.status === "error" ? (
+        <ErrorState phoneCopy={vault.phoneCopy} onRetry={vault.retry} onOpenCopy={vault.viewSavedCopy} />
       ) : null}
-      {session.status === "setup" ? (
-        <SetupScreen dark={dark} onToggleTheme={toggleThemeStore} onReady={() => void loadSession()} />
-      ) : null}
-      {session.status === "login" ? (
-        <LoginScreen people={session.people} dark={dark} onToggleTheme={toggleThemeStore} onReady={() => void loadSession()} />
-      ) : null}
-      {session.status === "ready" ? (
-        <LedgerScreen
-          ledger={session.ledger}
-          phoneCopyAt={session.phoneCopyAt}
+      {vault.status === "setup" ? (
+        <SetupScreen
           dark={dark}
           onToggleTheme={toggleThemeStore}
-          onChange={() => void loadSession()}
-          onSignedOut={() => setSession({ status: "login", people: session.ledger.people })}
+          onCreate={vault.create}
+          onCancel={vault.showGate}
+        />
+      ) : null}
+      {vault.status === "gate" ? (
+        <GateScreen
+          dark={dark}
+          onToggleTheme={toggleThemeStore}
+          initialError={vault.error}
+          onOpen={vault.open}
+          onCreate={vault.showSetup}
+        />
+      ) : null}
+      {vault.status === "pick" ? (
+        <PickScreen people={vault.people} dark={dark} onToggleTheme={toggleThemeStore} onChoose={vault.choose} />
+      ) : null}
+      {vault.status === "ready" ? (
+        <LedgerScreen
+          ledger={vault.ledger}
+          phoneCopyAt={vault.phoneCopyAt}
+          dark={dark}
+          onToggleTheme={toggleThemeStore}
+          onSignedOut={vault.signOut}
         />
       ) : null}
     </div>
@@ -279,11 +213,13 @@ function Wordmark({ dark, onToggleTheme }: { dark: boolean; onToggleTheme: () =>
 function SetupScreen({
   dark,
   onToggleTheme,
-  onReady,
+  onCreate,
+  onCancel,
 }: {
   dark: boolean;
   onToggleTheme: () => void;
-  onReady: () => void;
+  onCreate: (yourName: string, theirName: string, password: string) => Promise<void>;
+  onCancel: () => void;
 }) {
   const [yourName, setYourName] = useState("");
   const [theirName, setTheirName] = useState("");
@@ -296,11 +232,7 @@ function SetupScreen({
     setBusy(true);
     setError("");
     try {
-      await api("/api/setup", {
-        method: "POST",
-        body: JSON.stringify({ yourName, theirName, password }),
-      });
-      onReady();
+      await onCreate(yourName, theirName, password);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't create the household.");
       setBusy(false);
@@ -312,7 +244,7 @@ function SetupScreen({
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
       <h1 className="font-heading text-[28px] leading-[34px] font-bold">Start the household</h1>
       <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
-        Two names and one shared password. Each expense can be in its own currency.
+        Two names and one shared password. This tab is separate from 103e9, so use a different password than that sync phrase.
       </p>
       <div className="mt-8 flex flex-col gap-4">
         <Field label="Your name" value={yourName} onChange={setYourName} autoComplete="nickname" />
@@ -334,24 +266,28 @@ function SetupScreen({
       <Button className={`${buttonClass} mt-8`} type="submit" disabled={busy}>
         {busy ? "Creating…" : "Create the tab"}
       </Button>
+      <Button variant="ghost" className="mt-3 h-12 rounded-full" type="button" onClick={onCancel}>
+        Open an existing tab
+      </Button>
     </form>
   );
 }
 
-function LoginScreen({
-  people,
+function GateScreen({
   dark,
   onToggleTheme,
-  onReady,
+  initialError,
+  onOpen,
+  onCreate,
 }: {
-  people: Person[];
   dark: boolean;
   onToggleTheme: () => void;
-  onReady: () => void;
+  initialError?: string;
+  onOpen: (password: string) => Promise<void>;
+  onCreate: () => void;
 }) {
-  const [personId, setPersonId] = useState(people[0]?.id ?? "");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError ?? "");
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent) {
@@ -359,13 +295,9 @@ function LoginScreen({
     setBusy(true);
     setError("");
     try {
-      await api("/api/session", {
-        method: "POST",
-        body: JSON.stringify({ personId, password }),
-      });
-      onReady();
+      await onOpen(password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't sign you in.");
+      setError(err instanceof Error ? err.message : "Couldn't open the tab.");
       setBusy(false);
     }
   }
@@ -373,28 +305,11 @@ function LoginScreen({
   return (
     <form className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]" onSubmit={onSubmit}>
       <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
-      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Who’s adding?</h1>
-      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">Pick your name, then the password you share.</p>
-      <div className="mt-8 grid grid-cols-2 gap-3" role="radiogroup" aria-label="Who you are">
-        {people.map((person) => {
-          const selected = person.id === personId;
-          return (
-            <button
-              key={person.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => setPersonId(person.id)}
-              className={`welm-rim h-16 rounded-[16px] border-0 bg-[var(--button-fill)] px-3 text-base font-medium shadow-none ${
-                selected ? "text-foreground" : "text-muted-foreground"
-              }`}
-            >
-              {person.name}
-            </button>
-          );
-        })}
-      </div>
-      <div className="mt-4">
+      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Open the tab</h1>
+      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
+        The password you both share for expenses. It is separate from the 103e9 sync phrase.
+      </p>
+      <div className="mt-8">
         <Field label="Password" value={password} onChange={setPassword} type="password" autoComplete="current-password" />
       </div>
       {error ? (
@@ -402,10 +317,45 @@ function LoginScreen({
           {error}
         </p>
       ) : null}
-      <Button className={`${buttonClass} mt-8`} type="submit" disabled={busy || !personId}>
+      <Button className={`${buttonClass} mt-8`} type="submit" disabled={busy || password.length === 0}>
         {busy ? "Opening…" : "Open the tab"}
       </Button>
+      <Button variant="ghost" className="mt-3 h-12 rounded-full" type="button" onClick={onCreate}>
+        Start a new tab
+      </Button>
     </form>
+  );
+}
+
+function PickScreen({
+  people,
+  dark,
+  onToggleTheme,
+  onChoose,
+}: {
+  people: Person[];
+  dark: boolean;
+  onToggleTheme: () => void;
+  onChoose: (personId: string) => void;
+}) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+      <Wordmark dark={dark} onToggleTheme={onToggleTheme} />
+      <h1 className="font-heading text-[28px] leading-[34px] font-bold">Who’s adding?</h1>
+      <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">This phone will remember the choice.</p>
+      <div className="mt-8 grid grid-cols-2 gap-3">
+        {people.map((person) => (
+          <button
+            key={person.id}
+            type="button"
+            onClick={() => onChoose(person.id)}
+            className="welm-rim h-16 rounded-[16px] border-0 bg-[var(--button-fill)] px-3 text-base font-medium shadow-none"
+          >
+            {person.name}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -503,17 +453,14 @@ function LedgerScreen({
   phoneCopyAt,
   dark,
   onToggleTheme,
-  onChange,
   onSignedOut,
 }: {
   ledger: Ledger;
   phoneCopyAt?: string;
   dark: boolean;
   onToggleTheme: () => void;
-  onChange: () => void;
   onSignedOut: () => void;
 }) {
-  const router = useRouter();
   const [settleOpen, setSettleOpen] = useState(false);
   const [payment, setPayment] = useState<Settlement | null>(null);
   const [query, setQuery] = useState("");
@@ -522,8 +469,7 @@ function LedgerScreen({
   const lines = balanceParts(ledger);
   const activity = useMemo(() => filterActivity(buildActivity(ledger), query, ledger), [ledger, query]);
 
-  async function signOut() {
-    await api("/api/session", { method: "DELETE" });
+  function signOut() {
     onSignedOut();
   }
 
@@ -531,7 +477,7 @@ function LedgerScreen({
     <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
       <div className="h-0 min-h-0 flex-1 overflow-y-auto pb-6">
       {historyOpen ? (
-        <HistoryPanel onClose={() => setHistoryOpen(false)} />
+        <HistoryPanel ledger={ledger} onClose={() => setHistoryOpen(false)} />
       ) : (
       <>
       {phoneCopyAt ? (
@@ -617,7 +563,7 @@ function LedgerScreen({
                 ledger={ledger}
                 divided={index < activity.length - 1}
                 onOpen={() => {
-                  if (item.kind === "expense") router.push(`/expense/${item.expense.id}`);
+                  if (item.kind === "expense") openExpense(item.expense.id);
                   else setPayment(item.settlement);
                 }}
               />
@@ -642,7 +588,7 @@ function LedgerScreen({
             size="icon"
             className={fabClass}
             aria-label="Add expense"
-            onClick={() => router.push("/expense/new")}
+            onClick={() => openExpense("new")}
           >
             <Plus className="size-6" />
           </Button>
@@ -654,10 +600,7 @@ function LedgerScreen({
           key={lines.map((line) => line.money).join("|") || "even"}
           ledger={ledger}
           onClose={() => setSettleOpen(false)}
-          onSaved={() => {
-            setSettleOpen(false);
-            onChange();
-          }}
+          onSaved={() => setSettleOpen(false)}
         />
       ) : null}
       {payment ? (
@@ -666,10 +609,7 @@ function LedgerScreen({
           settlement={payment}
           ledger={ledger}
           onClose={() => setPayment(null)}
-          onRemoved={() => {
-            setPayment(null);
-            onChange();
-          }}
+          onRemoved={() => setPayment(null)}
         />
       ) : null}
     </div>
@@ -780,60 +720,25 @@ type HistoryEntry = {
   createdAt: string;
   personName: string;
   source: "shared" | "phone";
-  ledger?: Ledger;
+  snapshot?: Snapshot;
 };
 
-function HistoryPanel({ onClose }: { onClose: () => void }) {
-  const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
-  const [notice, setNotice] = useState("");
+function HistoryPanel({ ledger, onClose }: { ledger: Ledger; onClose: () => void }) {
+  const entries: HistoryEntry[] = (ledger.snapshots ?? []).map((snapshot) => ({
+    id: snapshot.id,
+    summary: snapshot.summary,
+    createdAt: snapshot.createdAt,
+    personName: snapshot.personName,
+    source: "shared" as const,
+    snapshot,
+  }));
   const [opened, setOpened] = useState<HistoryEntry | null>(null);
   const [openedLedger, setOpenedLedger] = useState<Ledger | null>(null);
-  const [busyId, setBusyId] = useState("");
-  const [openError, setOpenError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    api<{ snapshots: { id: string; summary: string; createdAt: string; personName: string }[] }>("/api/snapshots")
-      .then((data) => {
-        if (cancelled) return;
-        setEntries(data.snapshots.map((row) => ({ ...row, source: "shared" as const })));
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setNotice("The shared history didn’t load. These copies are on this phone.");
-        setEntries(
-          readPhoneCopies().map((copy) => ({
-            id: copy.id,
-            summary: copy.summary,
-            createdAt: copy.createdAt,
-            personName: copy.ledger.me.name,
-            source: "phone" as const,
-            ledger: copy.ledger as Ledger,
-          })),
-        );
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function openEntry(entry: HistoryEntry) {
-    setOpenError("");
-    if (entry.ledger) {
-      setOpened(entry);
-      setOpenedLedger(entry.ledger);
-      return;
-    }
-    setBusyId(entry.id);
-    try {
-      const data = await api<{ snapshot: { ledger: Ledger } }>(`/api/snapshots/${entry.id}`);
-      setOpened(entry);
-      setOpenedLedger(data.snapshot.ledger);
-    } catch (error) {
-      setOpenError(error instanceof Error ? error.message : "Couldn't open that saved state.");
-    } finally {
-      setBusyId("");
-    }
+  function openEntry(entry: HistoryEntry) {
+    if (!entry.snapshot) return;
+    setOpened(entry);
+    setOpenedLedger(viewSnapshot(entry.snapshot, ledger.me));
   }
 
   function download(entry: HistoryEntry, body: Ledger) {
@@ -911,37 +816,27 @@ function HistoryPanel({ onClose }: { onClose: () => void }) {
       <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
         Newest first. Open a row to see the tab as it was then. The live expenses stay as they are.
       </p>
-      {notice ? <p className="mt-4 text-sm font-medium text-muted-foreground">{notice}</p> : null}
-      {entries === null ? (
-        <p className="mt-6 text-base text-muted-foreground">Opening saved states…</p>
-      ) : entries.length === 0 ? (
-        <p className="mt-6 text-base text-muted-foreground">Nothing has been saved on this phone yet.</p>
+      {entries.length === 0 ? (
+        <p className="mt-6 text-base text-muted-foreground">Nothing has been saved yet.</p>
       ) : (
         <div className={`${cardClass} mt-6 overflow-hidden`}>
           {entries.map((entry, index) => (
             <button
               key={entry.id}
               type="button"
-              disabled={busyId === entry.id}
-              onClick={() => void openEntry(entry)}
-              className={`flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left active:opacity-70 disabled:opacity-60 dark:active:opacity-65 ${
+              onClick={() => openEntry(entry)}
+              className={`flex w-full flex-col items-start gap-0.5 px-4 py-3 text-left active:opacity-70 dark:active:opacity-65 ${
                 index < entries.length - 1 ? "welm-rule-b" : ""
               }`}
             >
               <span className="text-[18px] leading-6 font-medium">{entry.summary}</span>
               <span className="text-sm leading-[18px] font-medium text-muted-foreground">
                 {entry.personName} · {savedWhen(entry.createdAt)}
-                {entry.source === "phone" ? " · On this phone" : ""}
               </span>
             </button>
           ))}
         </div>
       )}
-      {openError ? (
-        <p className="mt-4 text-sm text-destructive" role="alert">
-          {openError}
-        </p>
-      ) : null}
       <Button variant="outline" className={`${buttonClass} mt-6 w-full`} onClick={onClose}>
         Back to the live tab
       </Button>
@@ -994,6 +889,7 @@ function SettleSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const vault = useVault();
   const open = openBalances(ledger);
   const other = ledger.people.find((person) => person.id !== ledger.me.id);
   const [currency, setCurrency] = useState(open[0]?.currency ?? "USD");
@@ -1019,10 +915,7 @@ function SettleSheet({
     setBusy(true);
     setError("");
     try {
-      await api("/api/settlements", {
-        method: "POST",
-        body: JSON.stringify({ amountMinor, currency: current.currency, settledOn: todayIso() }),
-      });
+      await vault.recordPayment(amountMinor, current.currency);
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't record that payment.");
@@ -1108,6 +1001,7 @@ function PaymentSheet({
   onClose: () => void;
   onRemoved: () => void;
 }) {
+  const vault = useVault();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1117,7 +1011,7 @@ function PaymentSheet({
   async function remove() {
     setBusy(true);
     try {
-      await api(`/api/settlements/${settlement.id}`, { method: "DELETE" });
+      await vault.removePayment(settlement.id);
       onRemoved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't remove that payment.");
