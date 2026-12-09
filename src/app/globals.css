@@ -217,6 +217,13 @@
 .welm-rule {
   box-shadow: inset 0 0.5px 0 0 var(--divider);
 }
+.welm-rule-v {
+  box-shadow: inset 0.5px 0 0 0 var(--divider);
+}
+/* The active share is the slider fill, which is the divider color in dark. */
+.dark .welm-thumb .welm-rule-v {
+  box-shadow: inset 0.5px 0 0 0 var(--selector-rim-rest);
+}
 .welm-rule-b {
   box-shadow: inset 0 -0.5px 0 0 var(--divider);
 }

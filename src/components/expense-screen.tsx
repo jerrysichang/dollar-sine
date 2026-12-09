@@ -439,8 +439,7 @@ function ExpenseForm({
                       data-on-card={personIndex === 0 ? undefined : ""}
                     >
                       <div className="flex w-[4.5rem] shrink-0 items-center justify-center">{percent}%</div>
-                      <span aria-hidden className="w-px shrink-0 self-stretch bg-foreground/25" />
-                      <label className="flex min-w-0 flex-1 items-center px-2">
+                      <label className="welm-rule-v flex min-w-0 flex-1 items-center px-2">
                         <span className="shrink-0">{currencySymbol(form.currency)}</span>
                         <input
                           inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
