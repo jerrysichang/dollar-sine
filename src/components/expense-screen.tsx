@@ -18,7 +18,6 @@ import { buttonClass, cardClass, fieldClass, iconButtonClass, sheetClass } from 
 import {
   CURRENCIES,
   currencyName,
-  formatMoney,
   isCurrency,
   minorExponent,
   minorToInput,
@@ -26,7 +25,6 @@ import {
   todayIso,
   type Currency,
 } from "@/lib/money";
-import { sharesFromPercent } from "@/lib/split";
 
 type Person = { id: string; name: string; sortOrder: number };
 type Share = { personId: string; shareCents: number };
@@ -52,6 +50,8 @@ type Draft = {
   currency: Currency;
   paidBy: string;
   percent: number;
+  /** First person's exact share. Null until an amount or the slider sets it. */
+  firstShareMinor: number | null;
   spentOn: string;
 };
 
@@ -80,6 +80,7 @@ function blankDraft(paidBy: string): Draft {
     currency: "USD",
     paidBy,
     percent: 50,
+    firstShareMinor: null,
     spentOn: todayIso(),
   };
 }
@@ -95,7 +96,8 @@ function draftFrom(expense: Expense, people: Person[]): Draft {
     amount: minorToInput(expense.amountCents, currency),
     currency,
     paidBy: expense.paidBy,
-    percent: Math.round(Math.max(0, Math.min(100, percent)) / 10) * 10,
+    percent: Math.max(0, Math.min(100, percent)),
+    firstShareMinor: share,
     spentOn: expense.spentOn,
   };
 }
@@ -185,6 +187,30 @@ function dateLabel(iso: string): string {
   return `${date.getDate()} ${month} ${date.getFullYear()}`;
 }
 
+function percentFromShare(share: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((share * 100) / total)));
+}
+
+function shareFromPercent(total: number, percent: number): number {
+  return Math.round((total * percent) / 100);
+}
+
+function sharesFor(
+  total: number | null,
+  percent: number,
+  exact: number | null,
+  firstId?: string,
+  secondId?: string,
+): Share[] | null {
+  if (total == null || !firstId || !secondId) return null;
+  const firstShare = exact == null ? shareFromPercent(total, percent) : Math.max(0, Math.min(total, exact));
+  return [
+    { personId: firstId, shareCents: firstShare },
+    { personId: secondId, shareCents: total - firstShare },
+  ];
+}
+
 function currencySymbol(code: string): string {
   try {
     const part = new Intl.NumberFormat("en-US", { style: "currency", currency: code })
@@ -213,14 +239,12 @@ function ExpenseForm({
   const [confirming, setConfirming] = useState(false);
   const [drawer, setDrawer] = useState<"date" | "currency" | null>(null);
   const [currencyQuery, setCurrencyQuery] = useState("");
+  const [shareDraft, setShareDraft] = useState<{ id: string; text: string } | null>(null);
   const people = orderedPeople(ledger.people);
   const first = people[0];
   const second = people[1];
   const amountMinor = parseMinor(form.amount, form.currency);
-  const split =
-    first && second && amountMinor != null
-      ? sharesFromPercent(amountMinor, first.id, second.id, form.percent)
-      : null;
+  const split = sharesFor(amountMinor, form.percent, form.firstShareMinor, first?.id, second?.id);
   const currencies = CURRENCIES.filter((currency) => {
     const needle = currencyQuery.trim().toLowerCase();
     if (!needle) return true;
@@ -239,7 +263,7 @@ function ExpenseForm({
       );
       return;
     }
-    const shares = sharesFromPercent(minor, first.id, second.id, form.percent);
+    const shares = sharesFor(minor, form.percent, form.firstShareMinor, first.id, second.id) ?? [];
     const other = form.paidBy === first.id ? second : first;
     const otherShareMinor = shares.find((share) => share.personId === other.id)?.shareCents ?? 0;
     setBusy(true);
@@ -281,9 +305,40 @@ function ExpenseForm({
   function chooseCurrency(next: Currency) {
     let amount = form.amount;
     if (minorExponent(next) === 0) amount = amount.split(".")[0] ?? "";
-    setForm({ ...form, currency: next, amount });
+    const nextMinor = parseMinor(amount, next);
+    const firstShareMinor = nextMinor == null ? null : shareFromPercent(nextMinor, form.percent);
+    setShareDraft(null);
+    setForm({ ...form, currency: next, amount, firstShareMinor });
     setDrawer(null);
     setCurrencyQuery("");
+  }
+
+  function onTotalChange(text: string) {
+    const next = parseMinor(text, form.currency);
+    let firstShareMinor = form.firstShareMinor;
+    let percent = form.percent;
+    if (next != null && amountMinor != null && amountMinor > 0 && firstShareMinor != null) {
+      firstShareMinor = Math.max(0, Math.min(next, Math.round((firstShareMinor * next) / amountMinor)));
+      percent = percentFromShare(firstShareMinor, next);
+    } else if (next != null) {
+      firstShareMinor = shareFromPercent(next, form.percent);
+    }
+    setShareDraft(null);
+    setForm({ ...form, amount: text, percent, firstShareMinor });
+  }
+
+  function onShareChange(personId: string, text: string) {
+    setShareDraft({ id: personId, text });
+    if (!first || !second || amountMinor == null) return;
+    const parsed = parseMinor(text, form.currency, true);
+    if (parsed == null) return;
+    const clamped = Math.min(parsed, amountMinor);
+    const firstShareMinor = personId === first.id ? clamped : amountMinor - clamped;
+    setForm({
+      ...form,
+      percent: percentFromShare(firstShareMinor, amountMinor),
+      firstShareMinor,
+    });
   }
 
   return (
@@ -341,7 +396,7 @@ function ExpenseForm({
                   autoComplete="off"
                   placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
                   value={form.amount}
-                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
+                  onChange={(event) => onTotalChange(event.target.value)}
                   style={{ width: `${Math.min(12, Math.max((form.amount || (minorExponent(form.currency) === 0 ? "0" : "0.00")).length, 1))}ch` }}
                   className="bg-transparent text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
                 />
@@ -365,32 +420,56 @@ function ExpenseForm({
             <p className="text-base font-medium">Split</p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {[first, second].map((person, personIndex) => {
-                const percent = personIndex === 0 ? form.percent : 100 - form.percent;
-                const share = split?.[personIndex]?.shareCents;
+                const share = split?.[personIndex]?.shareCents ?? null;
+                const firstPercent = split && amountMinor != null ? percentFromShare(split[0].shareCents, amountMinor) : form.percent;
+                const percent = personIndex === 0 ? firstPercent : 100 - firstPercent;
                 const filled = personIndex === 0;
+                const editing = shareDraft?.id === person.id;
+                const shareText = editing ? shareDraft.text : share == null ? "" : minorToInput(share, form.currency);
                 return (
                   <div key={person.id} className="min-w-0">
                     <p className="mb-2 truncate text-base font-medium">{person.name}</p>
                     <div
-                      className={`inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${
+                      className={`flex w-full items-center rounded-full px-3 py-1.5 text-sm font-medium tabular-nums ${
                         filled
                           ? "bg-foreground text-background"
                           : "text-foreground shadow-[inset_0_0_0_0.5px_var(--divider)]"
                       }`}
                     >
-                      <span>{percent}%</span>
-                      <span className="h-4 w-px bg-current opacity-40" />
-                      <span className="truncate tabular-nums">
-                        {share == null ? "—" : formatMoney(share, form.currency)}
-                      </span>
+                      <span className="w-11 shrink-0 text-right">{percent}%</span>
+                      <span className="mx-2 h-4 w-px shrink-0 bg-current opacity-40" />
+                      <label className="ml-auto flex items-center">
+                        <span className="shrink-0">{currencySymbol(form.currency)}</span>
+                        <input
+                          inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
+                          autoComplete="off"
+                          aria-label={`${person.name}'s share`}
+                          disabled={amountMinor == null}
+                          placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
+                          value={shareText}
+                          onFocus={() => {
+                            if (share != null) setShareDraft({ id: person.id, text: minorToInput(share, form.currency) });
+                          }}
+                          onBlur={() => setShareDraft(null)}
+                          onChange={(event) => onShareChange(person.id, event.target.value)}
+                          className="w-[6.5ch] bg-transparent text-right text-inherit outline-none placeholder:text-current placeholder:opacity-40"
+                        />
+                      </label>
                     </div>
                   </div>
                 );
               })}
             </div>
             <SplitSlider
-              value={form.percent}
-              onChange={(percent) => setForm({ ...form, percent })}
+              value={split && amountMinor != null ? percentFromShare(split[0].shareCents, amountMinor) : form.percent}
+              onChange={(percent) => {
+                setShareDraft(null);
+                setForm({
+                  ...form,
+                  percent,
+                  firstShareMinor: amountMinor == null ? null : shareFromPercent(amountMinor, percent),
+                });
+              }}
               label={`${first.name}'s share of the expense`}
               valueText={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
             />

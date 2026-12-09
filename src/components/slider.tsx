@@ -26,13 +26,14 @@ export function SplitSlider({
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const [holding, setHolding] = useState(false);
-  const current = snap(value);
+  const shown = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+  const nearest = Math.round(shown / 10) * 10;
 
   function percentAt(clientX: number): number {
     const rect = trackRef.current?.getBoundingClientRect();
-    if (!rect) return current;
+    if (!rect) return nearest;
     const travel = rect.width - INSET * 2 - THUMB;
-    if (travel <= 0) return current;
+    if (travel <= 0) return nearest;
     const along = clientX - rect.left - INSET - THUMB / 2;
     return snap((along / travel) * 100);
   }
@@ -55,10 +56,10 @@ export function SplitSlider({
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowRight" || event.key === "ArrowUp") {
       event.preventDefault();
-      onChange(Math.min(100, current + 10));
+      onChange(Math.min(100, Math.floor(shown / 10) * 10 + 10));
     } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
       event.preventDefault();
-      onChange(Math.max(0, current - 10));
+      onChange(Math.max(0, Math.ceil(shown / 10) * 10 - 10));
     } else if (event.key === "Home") {
       event.preventDefault();
       onChange(0);
@@ -68,7 +69,7 @@ export function SplitSlider({
     }
   }
 
-  const left = `calc(${INSET}px + (100% - ${INSET * 2 + THUMB}px) * ${current / 100})`;
+  const left = `calc(${INSET}px + (100% - ${INSET * 2 + THUMB}px) * ${shown / 100})`;
 
   return (
     <div className="mt-5">
@@ -79,7 +80,7 @@ export function SplitSlider({
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={current}
+        aria-valuenow={shown}
         aria-valuetext={valueText}
         data-size="medium"
         data-on-card=""
@@ -98,7 +99,7 @@ export function SplitSlider({
           <span
             key={index}
             className={`absolute size-1 -translate-x-1/2 rounded-full ${
-              index * 10 === current ? "bg-foreground" : "bg-[var(--selector-muted)]"
+              index * 10 === nearest ? "bg-foreground" : "bg-[var(--selector-muted)]"
             }`}
             style={{ left: `calc(${INSET + THUMB / 2}px + (100% - ${INSET * 2 + THUMB}px) * ${index / 10})` }}
           />
