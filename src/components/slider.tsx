@@ -2,7 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-const INSET = 4;
+const INSET = 2;
 const STOPS = [0, 20, 25, 33, 40, 50, 60, 66, 75, 80, 100];
 const DOTS = [25, 50, 75];
 
@@ -96,10 +96,10 @@ export function SplitSlider({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
-        className="welm-selector welm-slider relative cursor-pointer touch-none rounded-[12px] outline-none"
+        className="welm-selector welm-slider relative cursor-pointer touch-none rounded-full outline-none"
       >
         {shown > 0 ? (
-          <div aria-hidden className="welm-thumb pointer-events-none absolute rounded-[8px]" style={{ width: fill }} />
+          <div aria-hidden className="welm-thumb pointer-events-none absolute rounded-full" style={{ width: fill }} />
         ) : null}
       </div>
       <div className="relative mt-3 h-1" aria-hidden>

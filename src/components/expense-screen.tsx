@@ -433,15 +433,11 @@ function ExpenseForm({
                 return (
                   <div key={person.id} className="min-w-0">
                     <p className="mb-2 truncate text-base font-medium">{person.name}</p>
-                    <div
-                      className="welm-selector flex h-14 gap-1 rounded-[12px] p-1 text-base font-medium text-foreground tabular-nums"
-                      data-size="medium"
-                      data-on-card=""
-                    >
-                      <div className="welm-thumb relative flex w-14 shrink-0 items-center justify-center rounded-[8px]">
+                    <div className="flex gap-2 text-base font-medium text-foreground tabular-nums">
+                      <div className={`${cardClass} flex h-14 w-14 shrink-0 items-center justify-center`}>
                         {percent}%
                       </div>
-                      <label className="welm-thumb relative flex min-w-0 flex-1 items-center justify-end rounded-[8px] px-2">
+                      <label className={`${cardClass} flex h-14 min-w-0 flex-1 items-center gap-1 px-3`}>
                         <span className="shrink-0">{currencySymbol(form.currency)}</span>
                         <input
                           inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
@@ -455,7 +451,7 @@ function ExpenseForm({
                           }}
                           onBlur={() => setShareDraft(null)}
                           onChange={(event) => onShareChange(person.id, event.target.value)}
-                          className="w-[6.5ch] bg-transparent text-right text-inherit outline-none placeholder:text-current placeholder:opacity-40"
+                          className="min-w-0 flex-1 bg-transparent text-right outline-none placeholder:text-muted-foreground"
                         />
                       </label>
                     </div>
