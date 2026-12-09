@@ -405,8 +405,7 @@ function ExpenseForm({
 
         {first && second ? (
           <div className={`${cardClass} mt-4 p-4`}>
-            <p className="text-base font-medium">Split</p>
-            <div className="mt-4 grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               {[first, second].map((person, personIndex) => {
                 const share = split?.[personIndex]?.shareCents ?? null;
                 const firstPercent = split && amountMinor != null ? percentFromShare(split[0].shareCents, amountMinor) : form.percent;
@@ -421,26 +420,31 @@ function ExpenseForm({
                       data-size={personIndex === 0 ? undefined : "medium"}
                       data-on-card={personIndex === 0 ? undefined : ""}
                     >
-                      <div className="flex w-[4.5rem] shrink-0 items-center justify-center">{percent}%</div>
-                      <label className="welm-rule-v flex min-w-0 flex-1 items-center px-2">
-                        <span className="shrink-0">{currencySymbol(form.currency)}</span>
-                        <input
-                          name={`txn-share-${personIndex}`}
-                          inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
-                          autoComplete={`txn-share-${personIndex}`}
-                          autoCorrect="off"
-                          spellCheck={false}
-                          aria-label={`${person.name}'s share`}
-                          disabled={amountMinor == null}
-                          placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
-                          value={shareText}
-                          onFocus={() => {
-                            if (share != null) setShareDraft({ id: person.id, text: minorToInput(share, form.currency) });
-                          }}
-                          onBlur={() => setShareDraft(null)}
-                          onChange={(event) => onShareChange(person.id, event.target.value)}
-                          className="min-w-0 flex-1 bg-transparent text-right outline-none placeholder:text-muted-foreground"
-                        />
+                      <div className="flex w-[4.5rem] shrink-0 items-center justify-center text-lg">{percent}%</div>
+                      <label className="welm-rule-v flex min-w-0 flex-1 items-center justify-end px-3">
+                        <span className="flex items-center justify-end">
+                          <span className="shrink-0">{currencySymbol(form.currency)}</span>
+                          <input
+                            name={`txn-share-${personIndex}`}
+                            inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
+                            autoComplete={`txn-share-${personIndex}`}
+                            autoCorrect="off"
+                            spellCheck={false}
+                            aria-label={`${person.name}'s share`}
+                            disabled={amountMinor == null}
+                            placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
+                            value={shareText}
+                            onFocus={() => {
+                              if (share != null) setShareDraft({ id: person.id, text: minorToInput(share, form.currency) });
+                            }}
+                            onBlur={() => setShareDraft(null)}
+                            onChange={(event) => onShareChange(person.id, event.target.value)}
+                            style={{
+                              width: `${Math.min(8, Math.max((shareText || (minorExponent(form.currency) === 0 ? "0" : "0.00")).length, 1))}ch`,
+                            }}
+                            className="bg-transparent text-right outline-none placeholder:text-muted-foreground"
+                          />
+                        </span>
                       </label>
                     </div>
                   </div>

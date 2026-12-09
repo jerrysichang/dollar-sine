@@ -79,6 +79,20 @@ export function SplitSlider({
 
   return (
     <div className="mt-5">
+      <div className="relative mb-2 h-1.5" aria-hidden>
+        {DOTS.map((dot) => {
+          const active = shown === dot;
+          return (
+            <span
+              key={dot}
+              className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                active ? "size-1 bg-foreground" : "size-[3px] bg-foreground/35"
+              }`}
+              style={{ left: `calc(${INSET}px + (100% - ${INSET * 2}px) * ${dot / 100})` }}
+            />
+          );
+        })}
+      </div>
       <div
         ref={trackRef}
         role="slider"
@@ -101,17 +115,6 @@ export function SplitSlider({
         {shown > 0 ? (
           <div aria-hidden className="welm-thumb pointer-events-none absolute rounded-full" style={{ width: fill }} />
         ) : null}
-      </div>
-      <div className="relative mt-3 h-1" aria-hidden>
-        {DOTS.map((dot) => (
-          <span
-            key={dot}
-            className={`absolute size-1 -translate-x-1/2 rounded-full ${
-              shown === dot ? "bg-foreground" : "bg-[var(--selector-muted)]"
-            }`}
-            style={{ left: `calc(${INSET}px + (100% - ${INSET * 2}px) * ${dot / 100})` }}
-          />
-        ))}
       </div>
     </div>
   );
