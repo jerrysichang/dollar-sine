@@ -2,12 +2,18 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Trash2 } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Selector } from "@/components/selector";
-import { buttonClass, cardClass, fieldClass, iconButtonClass } from "@/components/welm";
+import { buttonClass, cardClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
 import {
   CURRENCIES,
   currencyName,
@@ -88,7 +94,7 @@ function draftFrom(expense: Expense, people: Person[]): Draft {
     amount: minorToInput(expense.amountCents, currency),
     currency,
     paidBy: expense.paidBy,
-    percent: Math.max(0, Math.min(100, percent)),
+    percent: Math.round(Math.max(0, Math.min(100, percent)) / 10) * 10,
     spentOn: expense.spentOn,
   };
 }
@@ -165,6 +171,30 @@ export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
   );
 }
 
+
+const ctaButtonClass =
+  "welm-rim welm-cta h-16 flex-1 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! px-6 text-base! font-medium text-foreground! hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! disabled:shadow-none";
+const ctaIconClass =
+  "welm-rim welm-cta size-16 rounded-full border! border-[var(--button-border)]! bg-[var(--button-fill)]! text-foreground! hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]!";
+
+function dateLabel(iso: string): string {
+  const date = new Date(`${iso}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  const month = date.toLocaleDateString("en-GB", { month: "short" });
+  return `${date.getDate()} ${month} ${date.getFullYear()}`;
+}
+
+function currencySymbol(code: string): string {
+  try {
+    const part = new Intl.NumberFormat("en-US", { style: "currency", currency: code })
+      .formatToParts(0)
+      .find((item) => item.type === "currency");
+    return part?.value ?? code;
+  } catch {
+    return code;
+  }
+}
+
 function ExpenseForm({
   ledger,
   draft,
@@ -180,6 +210,8 @@ function ExpenseForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [drawer, setDrawer] = useState<"date" | "currency" | null>(null);
+  const [currencyQuery, setCurrencyQuery] = useState("");
   const people = orderedPeople(ledger.people);
   const first = people[0];
   const second = people[1];
@@ -188,6 +220,11 @@ function ExpenseForm({
     first && second && amountMinor != null
       ? sharesFromPercent(amountMinor, first.id, second.id, form.percent)
       : null;
+  const currencies = CURRENCIES.filter((currency) => {
+    const needle = currencyQuery.trim().toLowerCase();
+    if (!needle) return true;
+    return currency.code.toLowerCase().includes(needle) || currency.name.toLowerCase().includes(needle);
+  });
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -240,145 +277,260 @@ function ExpenseForm({
     }
   }
 
+  function chooseCurrency(next: Currency) {
+    let amount = form.amount;
+    if (minorExponent(next) === 0) amount = amount.split(".")[0] ?? "";
+    setForm({ ...form, currency: next, amount });
+    setDrawer(null);
+    setCurrencyQuery("");
+  }
+
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={onSubmit}>
-      <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className={iconButtonClass}
-          aria-label="Back"
-          onClick={onClose}
-        >
-          <ChevronLeft />
-        </Button>
-        <h1 className="font-heading mt-4 text-[28px] leading-[34px] font-bold">
-          {form.id ? "Edit expense" : "Add expense"}
-        </h1>
-        <p className="mt-2 text-base leading-[22px] font-normal text-muted-foreground">
-          Who paid, and how the two of you split it.
-        </p>
-
-        <div className="mt-8 flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-sm leading-[18px] font-medium">Paid by</span>
-            <Selector
-              label="Paid by"
-              value={form.paidBy}
-              onChange={(paidBy) => setForm({ ...form, paidBy })}
-              options={people.map((person) => ({ label: person.name, value: person.id }))}
-            />
+      <h1 className="font-heading shrink-0 pt-2 pb-6 text-[28px] leading-[34px] font-bold">
+        {form.id ? "Edit expense" : "Add expense"}
+      </h1>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
+        <div className={`${cardClass} overflow-hidden`}>
+          <div className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
+            <span className="shrink-0 text-base font-medium">Paid by</span>
+            <div className="w-[min(100%,13.5rem)]">
+              <Selector
+                size="medium"
+                label="Paid by"
+                value={form.paidBy}
+                onChange={(paidBy) => setForm({ ...form, paidBy })}
+                options={people.map((person) => ({ label: person.name, value: person.id }))}
+              />
+            </div>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="expense-name">Name</Label>
-            <Input
+          <div className="flex min-h-14 items-center gap-4 border-t border-[var(--divider)] px-4">
+            <label htmlFor="expense-name" className="shrink-0 text-base font-medium">
+              Name
+            </label>
+            <input
               id="expense-name"
-              className={fieldClass}
               value={form.description}
+              placeholder="Name"
               onChange={(event) => setForm({ ...form, description: event.target.value })}
+              className="min-w-0 flex-1 bg-transparent text-right text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="spent-on">Date</Label>
-            <Input
-              id="spent-on"
-              type="date"
-              className={fieldClass}
-              value={form.spentOn}
-              onChange={(event) => setForm({ ...form, spentOn: event.target.value })}
-            />
+          <div className="flex min-h-14 items-center justify-between gap-4 border-t border-[var(--divider)] px-4">
+            <span className="shrink-0 text-base font-medium">Date</span>
+            <button
+              type="button"
+              className="text-base font-normal"
+              onClick={() => setDrawer("date")}
+            >
+              {dateLabel(form.spentOn)}
+            </button>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="amount">Amount</Label>
-            <div className="flex gap-2">
-              <Input
-                id="amount"
-                inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
-                autoComplete="off"
-                placeholder={
-                  minorExponent(form.currency) === 0 ? "0" : minorExponent(form.currency) === 3 ? "0.000" : "0.00"
-                }
-                value={form.amount}
-                onChange={(event) => setForm({ ...form, amount: event.target.value })}
-                className={`${fieldClass} min-w-0 flex-1`}
-              />
-              <select
-                aria-label="Currency"
-                value={form.currency}
-                onChange={(event) => setForm({ ...form, currency: event.target.value as Currency })}
-                className={`${fieldClass} w-[7.5rem] shrink-0`}
+          <div className="flex min-h-14 items-center justify-between gap-3 border-t border-[var(--divider)] px-4">
+            <label htmlFor="amount" className="shrink-0 text-base font-medium">
+              Amount
+            </label>
+            <div className="flex min-w-0 items-center justify-end gap-2">
+              <span className="flex items-baseline justify-end">
+                <span className="text-base font-normal">{currencySymbol(form.currency)}</span>
+                <input
+                  id="amount"
+                  inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
+                  autoComplete="off"
+                  placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
+                  value={form.amount}
+                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
+                  style={{ width: `${Math.min(12, Math.max((form.amount || (minorExponent(form.currency) === 0 ? "0" : "0.00")).length, 1))}ch` }}
+                  className="bg-transparent text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
+                />
+              </span>
+              <button
+                type="button"
+                className="h-8 shrink-0 rounded-full px-3 text-sm font-medium shadow-[inset_0_0_0_0.5px_var(--divider)]"
+                onClick={() => {
+                  setCurrencyQuery("");
+                  setDrawer("currency");
+                }}
               >
-                {CURRENCIES.map((currency) => (
-                  <option key={currency.code} value={currency.code}>
-                    {currency.code}
-                  </option>
-                ))}
-              </select>
+                {form.currency}
+              </button>
             </div>
-            <p className="text-sm text-muted-foreground">{currencyName(form.currency)}</p>
           </div>
-          {first && second ? (
-            <div className={`${cardClass} p-3`}>
-              <p className="text-sm font-medium">Split</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                {[first, second].map((person, personIndex) => {
-                  const percent = personIndex === 0 ? form.percent : 100 - form.percent;
-                  const share = split?.[personIndex]?.shareCents;
-                  return (
-                    <div key={person.id} className="rounded-[8px] bg-[var(--field)] px-3 py-2">
-                      <p className="truncate text-sm text-muted-foreground">{person.name}</p>
-                      <p className="mt-1 text-base font-medium">{percent}%</p>
-                      <p className="text-sm tabular-nums">{share == null ? "—" : formatMoney(share, form.currency)}</p>
-                    </div>
-                  );
-                })}
-              </div>
-              <input
-                className="mt-2 h-8 w-full cursor-pointer appearance-auto"
-                style={{ accentColor: "var(--foreground)" }}
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={form.percent}
-                aria-label={`${first.name}'s share of the expense`}
-                aria-valuetext={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
-                onChange={(event) =>
-                  setForm({ ...form, percent: Math.max(0, Math.min(100, Number(event.target.value))) })
-                }
-              />
-            </div>
-          ) : null}
         </div>
+
+        {first && second ? (
+          <div className={`${cardClass} mt-4 p-4`}>
+            <p className="text-base font-medium">Split</p>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {[first, second].map((person, personIndex) => {
+                const percent = personIndex === 0 ? form.percent : 100 - form.percent;
+                const share = split?.[personIndex]?.shareCents;
+                const filled = personIndex === 0;
+                return (
+                  <div key={person.id} className="min-w-0">
+                    <p className="mb-2 truncate text-base font-medium">{person.name}</p>
+                    <div
+                      className={`inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${
+                        filled
+                          ? "bg-foreground text-background"
+                          : "text-foreground shadow-[inset_0_0_0_0.5px_var(--divider)]"
+                      }`}
+                    >
+                      <span>{percent}%</span>
+                      <span className="h-4 w-px bg-current opacity-40" />
+                      <span className="truncate tabular-nums">
+                        {share == null ? "—" : formatMoney(share, form.currency)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <input
+              className="mt-5 h-8 w-full cursor-pointer"
+              style={{ accentColor: "var(--foreground)" }}
+              type="range"
+              min={0}
+              max={100}
+              step={10}
+              value={form.percent}
+              aria-label={`${first.name}'s share of the expense`}
+              aria-valuetext={`${form.percent}% ${first.name}, ${100 - form.percent}% ${second.name}`}
+              onChange={(event) =>
+                setForm({ ...form, percent: Math.max(0, Math.min(100, Number(event.target.value))) })
+              }
+            />
+            <div className="mt-1 flex justify-between px-1" aria-hidden>
+              {Array.from({ length: 11 }, (_, index) => (
+                <span
+                  key={index}
+                  className={`size-1.5 rounded-full ${
+                    index * 10 === form.percent ? "bg-foreground" : "bg-[var(--divider)]"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {form.id ? (
+          <div className="mt-8">
+            <p className="text-base font-medium">Controls</p>
+            <div className="mt-3">
+              {confirming ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 rounded-full border-destructive px-5 text-destructive"
+                  onClick={() => void remove()}
+                  disabled={busy}
+                >
+                  <Trash2 />
+                  {busy ? "Removing…" : "Delete this expense"}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className={iconButtonClass}
+                  aria-label="Delete"
+                  onClick={() => setConfirming(true)}
+                  disabled={busy}
+                >
+                  <Trash2 />
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : null}
       </div>
-      <div className="flex shrink-0 flex-col gap-2 bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+
+      <div className="flex shrink-0 flex-col gap-2 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
-        <div className="flex gap-2">
-          {form.id ? (
-            <Button
-              type="button"
-              variant={confirming ? "outline" : "ghost"}
-              className={`h-12 rounded-full px-4 ${confirming ? "border-destructive text-destructive" : ""}`}
-              onClick={() => {
-                if (confirming) void remove();
-                else setConfirming(true);
-              }}
-              disabled={busy}
-            >
-              {confirming ? <Trash2 /> : null}
-              {confirming ? (busy ? "Removing…" : "Delete") : "Delete"}
-            </Button>
-          ) : null}
-          <Button className={`${buttonClass} flex-1`} type="submit" disabled={busy}>
+        <div className="flex items-center gap-3">
+          <Button type="button" className={ctaIconClass} aria-label="Close" onClick={onClose}>
+            <X className="size-6" />
+          </Button>
+          <Button className={ctaButtonClass} type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save"}
           </Button>
         </div>
       </div>
+
+      <Dialog
+        open={drawer === "date"}
+        onOpenChange={(open) => {
+          if (!open) setDrawer(null);
+        }}
+      >
+        <DialogContent className={sheetClass} showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle className="font-heading text-[21px] font-bold">Date</DialogTitle>
+            <DialogDescription>When this expense happened.</DialogDescription>
+          </DialogHeader>
+          <Input
+            type="date"
+            className={fieldClass}
+            value={form.spentOn}
+            aria-label="Date"
+            onChange={(event) => setForm({ ...form, spentOn: event.target.value })}
+          />
+          <Button type="button" className={buttonClass} onClick={() => setDrawer(null)}>
+            Done
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={drawer === "currency"}
+        onOpenChange={(open) => {
+          if (!open) setDrawer(null);
+        }}
+      >
+        <DialogContent className={sheetClass} showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle className="font-heading text-[21px] font-bold">Currency</DialogTitle>
+            <DialogDescription>This expense stays in the currency you pick.</DialogDescription>
+          </DialogHeader>
+          <Input
+            value={currencyQuery}
+            onChange={(event) => setCurrencyQuery(event.target.value)}
+            placeholder="Search"
+            aria-label="Search currencies"
+            className={fieldClass}
+          />
+          <div className="max-h-[min(50dvh,420px)] overflow-y-auto">
+            {currencies.length === 0 ? (
+              <p className="py-6 text-base text-muted-foreground">No currency matches “{currencyQuery.trim()}”.</p>
+            ) : (
+              currencies.map((currency) => {
+                const selected = currency.code === form.currency;
+                return (
+                  <button
+                    key={currency.code}
+                    type="button"
+                    onClick={() => chooseCurrency(currency.code)}
+                    className={`flex w-full items-center justify-between gap-3 border-b border-[var(--divider)] py-3 text-left last:border-b-0 ${
+                      selected ? "font-medium" : "font-normal"
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-base">{currency.code}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{currencyName(currency.code)}</span>
+                    </span>
+                    {selected ? <span className="text-sm">Selected</span> : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }

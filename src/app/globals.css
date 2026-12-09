@@ -206,6 +206,7 @@
   box-shadow: inset 0 0 0 0.5px var(--button-border), var(--shadow-heavy);
 }
 .welm-sheet {
+  position: fixed;
   box-shadow: inset 0 0 0 0.5px var(--card-border);
 }
 .welm-selected {
@@ -275,4 +276,15 @@
 }
 .dark .welm-selector[data-holding] .welm-thumb {
   box-shadow: inset 0 0 0 0.5px var(--selector-rim-rest);
+}
+
+/* Floating page actions. Heavy shadow, quiet rim — the task-page X and Save. */
+.welm-cta {
+  box-shadow: inset 0 0 0 0.5px var(--button-border), var(--shadow-heavy);
+}
+.dark .welm-cta {
+  box-shadow: inset 0 0 0 0.5px var(--highlight-rest), var(--shadow-heavy);
+}
+.welm-cta:disabled {
+  box-shadow: none;
 }
