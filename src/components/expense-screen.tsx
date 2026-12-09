@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Selector } from "@/components/selector";
 import { SplitSlider } from "@/components/slider";
-import { buttonClass, cardClass, fieldClass, sheetClass } from "@/components/welm";
+import { buttonClass, cardClass, fieldClass, sheetClass, smallButtonClass } from "@/components/welm";
 import {
   CURRENCIES,
   currencyName,
@@ -472,9 +472,9 @@ function ExpenseForm({
 
         {form.id ? (
           <div className="mt-8 flex justify-center">
-            <button
+            <Button
               type="button"
-              className="h-8 rounded-full px-3 text-sm font-medium text-destructive active:opacity-70 disabled:opacity-50"
+              className={smallButtonClass}
               onClick={() => {
                 if (confirming) void remove();
                 else setConfirming(true);
@@ -482,7 +482,7 @@ function ExpenseForm({
               disabled={busy}
             >
               {busy ? "Removing…" : confirming ? "Delete this expense" : "Delete"}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
