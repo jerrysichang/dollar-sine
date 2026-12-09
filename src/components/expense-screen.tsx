@@ -237,7 +237,7 @@ function ExpenseForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [drawer, setDrawer] = useState<"date" | "currency" | null>(null);
+  const [drawer, setDrawer] = useState<"currency" | null>(null);
   const [currencyQuery, setCurrencyQuery] = useState("");
   const [shareDraft, setShareDraft] = useState<{ id: string; text: string } | null>(null);
   const people = orderedPeople(ledger.people);
@@ -375,13 +375,18 @@ function ExpenseForm({
           </div>
           <div className="welm-rule flex min-h-14 items-center justify-between gap-4 px-4">
             <span className="shrink-0 text-base font-medium">Date</span>
-            <button
-              type="button"
-              className="text-base font-normal"
-              onClick={() => setDrawer("date")}
-            >
+            <label className="relative cursor-pointer text-base font-normal">
               {dateLabel(form.spentOn)}
-            </button>
+              <input
+                type="date"
+                aria-label="Date"
+                value={form.spentOn}
+                onChange={(event) => {
+                  if (event.target.value) setForm({ ...form, spentOn: event.target.value });
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+            </label>
           </div>
           <div className="welm-rule flex min-h-14 items-center justify-between gap-3 px-4">
             <label htmlFor="amount" className="shrink-0 text-base font-medium">
@@ -522,30 +527,6 @@ function ExpenseForm({
           </Button>
         </div>
       </div>
-
-      <Dialog
-        open={drawer === "date"}
-        onOpenChange={(open) => {
-          if (!open) setDrawer(null);
-        }}
-      >
-        <DialogContent className={sheetClass} showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle className="font-heading text-[21px] font-bold">Date</DialogTitle>
-            <DialogDescription>When this expense happened.</DialogDescription>
-          </DialogHeader>
-          <Input
-            type="date"
-            className={fieldClass}
-            value={form.spentOn}
-            aria-label="Date"
-            onChange={(event) => setForm({ ...form, spentOn: event.target.value })}
-          />
-          <Button type="button" className={buttonClass} onClick={() => setDrawer(null)}>
-            Done
-          </Button>
-        </DialogContent>
-      </Dialog>
 
       <Dialog
         open={drawer === "currency"}
