@@ -577,7 +577,7 @@ function LedgerScreen({
       )}
 
       </PullToRefresh>
-      <div className="relative z-10 shrink-0 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="relative z-10 shrink-0 bg-background px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <div className="relative flex items-end justify-end">
           <AccountMenu
             name={ledger.me.name}

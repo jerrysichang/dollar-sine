@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Trash2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { closeExpense } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Selector } from "@/components/selector";
 import { SplitSlider } from "@/components/slider";
-import { buttonClass, cardClass, fieldClass, iconButtonClass, sheetClass } from "@/components/welm";
+import { buttonClass, cardClass, fieldClass, sheetClass } from "@/components/welm";
 import {
   CURRENCIES,
   currencyName,
@@ -310,23 +310,27 @@ function ExpenseForm({
   }
 
   return (
-    <form className="flex min-h-0 flex-1 flex-col" onSubmit={onSubmit}>
+    <form className="flex min-h-0 flex-1 flex-col" autoComplete="off" onSubmit={onSubmit}>
       <h1 className="welm-copy font-heading shrink-0 pt-2 pb-6 text-[28px] leading-[34px] font-bold">
         {form.id ? "Edit expense" : "Add expense"}
       </h1>
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
         <div className={`${cardClass} overflow-hidden`}>
           <div className="flex min-h-14 items-center justify-between gap-3 px-4">
-            <label htmlFor="amount" className="shrink-0 text-base font-medium">
+            <label htmlFor="txn-amount" className="shrink-0 text-base font-medium">
               Amount
             </label>
             <div className="flex min-w-0 items-center justify-end gap-2">
               <span className="flex items-baseline justify-end">
                 <span className="text-base font-normal">{currencySymbol(form.currency)}</span>
                 <input
-                  id="amount"
+                  id="txn-amount"
+                  name="txn-amount"
                   inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
-                  autoComplete="off"
+                  autoComplete="txn-amount"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-label="Amount"
                   placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
                   value={form.amount}
                   onChange={(event) => onTotalChange(event.target.value)}
@@ -347,13 +351,20 @@ function ExpenseForm({
             </div>
           </div>
           <div className="welm-rule flex min-h-14 items-center gap-4 px-4">
-            <label htmlFor="expense-name" className="shrink-0 text-base font-medium">
+            <label htmlFor="txn-title" className="shrink-0 text-base font-medium">
               Name
             </label>
             <input
-              id="expense-name"
+              id="txn-title"
+              name="txn-title"
               value={form.description}
-              placeholder="Name"
+              autoComplete="txn-title"
+              autoCorrect="on"
+              autoCapitalize="sentences"
+              spellCheck={false}
+              enterKeyHint="done"
+              aria-label="Expense title"
+              placeholder="What was it"
               onChange={(event) => setForm({ ...form, description: event.target.value })}
               className="min-w-0 flex-1 bg-transparent text-right text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
             />
@@ -377,6 +388,8 @@ function ExpenseForm({
               {dateLabel(form.spentOn)}
               <input
                 type="date"
+                name="txn-date"
+                autoComplete="txn-date"
                 aria-label="Date"
                 value={form.spentOn}
                 onChange={(event) => {
@@ -410,8 +423,11 @@ function ExpenseForm({
                       <label className="welm-rule-v flex min-w-0 flex-1 items-center px-2">
                         <span className="shrink-0">{currencySymbol(form.currency)}</span>
                         <input
+                          name={`txn-share-${personIndex}`}
                           inputMode={minorExponent(form.currency) === 0 ? "numeric" : "decimal"}
-                          autoComplete="off"
+                          autoComplete={`txn-share-${personIndex}`}
+                          autoCorrect="off"
+                          spellCheck={false}
                           aria-label={`${person.name}'s share`}
                           disabled={amountMinor == null}
                           placeholder={minorExponent(form.currency) === 0 ? "0" : "0.00"}
@@ -446,34 +462,18 @@ function ExpenseForm({
         ) : null}
 
         {form.id ? (
-          <div className="mt-8">
-            <p className="welm-copy text-base font-medium">Controls</p>
-            <div className="mt-3">
-              {confirming ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={`${buttonClass} text-destructive!`}
-                  onClick={() => void remove()}
-                  disabled={busy}
-                >
-                  <Trash2 />
-                  {busy ? "Removing…" : "Delete this expense"}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className={iconButtonClass}
-                  aria-label="Delete"
-                  onClick={() => setConfirming(true)}
-                  disabled={busy}
-                >
-                  <Trash2 />
-                </Button>
-              )}
-            </div>
+          <div className="mt-8 flex justify-center">
+            <button
+              type="button"
+              className="h-8 rounded-full px-3 text-sm font-medium text-destructive active:opacity-70 disabled:opacity-50"
+              onClick={() => {
+                if (confirming) void remove();
+                else setConfirming(true);
+              }}
+              disabled={busy}
+            >
+              {busy ? "Removing…" : confirming ? "Delete this expense" : "Delete"}
+            </button>
           </div>
         ) : null}
       </div>
