@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { closeExpense, takeAmountKeyboard } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { Drawer, useDrawerClose } from "@/components/drawer";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Selector } from "@/components/selector";
 import { SplitSlider } from "@/components/slider";
-import { buttonClass, cardClass, fieldClass } from "@/components/welm";
+import { buttonClass, cardClass, fieldClass, smallIconButtonClass } from "@/components/welm";
 import {
   CURRENCIES,
   currencyName,
@@ -340,16 +340,21 @@ function ExpenseForm({
                   className="bg-transparent text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
                 />
               </span>
-              <button
-                type="button"
-                className="h-8 shrink-0 rounded-full px-3 text-sm font-medium shadow-[inset_0_0_0_0.5px_var(--divider)]"
-                onClick={() => {
-                  setCurrencyQuery("");
-                  setDrawer("currency");
-                }}
-              >
-                {form.currency}
-              </button>
+              <span className="flex shrink-0 items-center gap-1.5">
+                <span className="text-base font-normal">{form.currency}</span>
+                <Button
+                  type="button"
+                  size="icon"
+                  className={smallIconButtonClass}
+                  aria-label="Choose currency"
+                  onClick={() => {
+                    setCurrencyQuery("");
+                    setDrawer("currency");
+                  }}
+                >
+                  <ChevronRight />
+                </Button>
+              </span>
             </div>
           </div>
           <div className="welm-rule flex min-h-14 items-center gap-4 px-4">

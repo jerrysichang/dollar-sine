@@ -4,6 +4,8 @@ export const buttonClass =
   "welm-rim h-12 rounded-full border-0! bg-[var(--button-fill)]! px-6 text-sm! font-medium text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
 export const iconButtonClass =
   "welm-rim size-12 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
+export const smallIconButtonClass =
+  "welm-rim size-8 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
 export const fabClass =
   "welm-rim welm-floating size-16 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0";
 export const cardClass =
