@@ -399,11 +399,6 @@
 .welm-copy {
   padding-inline: calc(1rem + 0.5px);
 }
-/* Color wash under the page title. No backdrop blur: that smears the balance
-   on load. The title sits above this so the words stay sharp. */
-.page-header-fade {
-  background: linear-gradient(to bottom, var(--background), transparent);
-}
 /* Rules inside a card. A CSS border snaps to 1px, which is twice Welm's thin stroke. */
 .welm-rule {
   box-shadow: inset 0 0.5px 0 0 var(--divider);
