@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Selector } from "@/components/selector";
 import { SplitSlider } from "@/components/slider";
-import { buttonClass, cardClass, fieldClass, smallButtonClass } from "@/components/welm";
+import { buttonClass, cardClass, fieldClass } from "@/components/welm";
 import {
   CURRENCIES,
   currencyName,
@@ -421,12 +421,12 @@ function ExpenseForm({
                       {person.id === ledger.me.id ? "You" : person.name}
                     </p>
                     <div
-                      className={`${personIndex === 0 ? "welm-thumb relative" : "welm-selector"} flex h-14 items-stretch overflow-hidden rounded-[16px] text-base font-medium text-foreground tabular-nums`}
+                      className={`${personIndex === 0 ? "welm-thumb relative" : "welm-selector"} grid h-14 grid-cols-2 items-stretch overflow-hidden rounded-[16px] text-base font-medium text-foreground tabular-nums`}
                       data-size={personIndex === 0 ? undefined : "medium"}
                       data-on-card={personIndex === 0 ? undefined : ""}
                     >
-                      <div className="flex w-[4.5rem] shrink-0 items-center justify-center text-lg">{percent}%</div>
-                      <label className="welm-rule-v flex min-w-0 flex-1 items-center justify-end px-3">
+                      <div className="flex items-center justify-center text-2xl">{percent}%</div>
+                      <label className="welm-rule-v flex min-w-0 items-center justify-end px-2">
                         <span className="flex items-center justify-end">
                           <span className="shrink-0">{currencySymbol(form.currency)}</span>
                           <input
@@ -447,7 +447,7 @@ function ExpenseForm({
                             style={{
                               width: `${Math.min(8, Math.max((shareText || (minorExponent(form.currency) === 0 ? "0" : "0.00")).length, 1))}ch`,
                             }}
-                            className="bg-transparent text-right outline-none placeholder:text-muted-foreground"
+                            className="max-w-full bg-transparent text-right outline-none placeholder:text-muted-foreground"
                           />
                         </span>
                       </label>
@@ -476,7 +476,7 @@ function ExpenseForm({
           <div className="mt-8 flex justify-center">
             <Button
               type="button"
-              className={smallButtonClass}
+              className={buttonClass}
               onClick={() => {
                 if (confirming) void remove();
                 else setConfirming(true);

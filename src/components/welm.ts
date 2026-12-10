@@ -2,8 +2,6 @@ export const fieldClass =
   "welm-field h-12 rounded-[8px] border-0 bg-[var(--field)] px-3 text-base font-medium leading-5 text-foreground focus-visible:border-transparent focus-visible:ring-0 md:text-base";
 export const buttonClass =
   "welm-rim h-12 rounded-full border-0! bg-[var(--button-fill)]! px-6 text-sm! font-medium text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
-export const smallButtonClass =
-  "welm-rim h-8 rounded-full border-0! bg-[var(--button-fill)]! px-3 text-sm! leading-[18px] font-medium text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none disabled:opacity-50";
 export const iconButtonClass =
   "welm-rim size-12 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
 export const fabClass =
