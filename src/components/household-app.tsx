@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2 } from "lucide-react";
+import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2, X } from "lucide-react";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { openExpense, primeAmountKeyboard } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { viewSnapshot, type Snapshot } from "@/lib/vault";
 import type { PhoneCopy } from "@/lib/phone-copy";
 import { Drawer, useDrawerClose } from "@/components/drawer";
-import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass } from "@/components/welm";
+import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, largeButtonClass, largeIconButtonClass } from "@/components/welm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -933,14 +933,14 @@ function SettleSheet({
 
   return (
     <Drawer label="Settle up" onClose={onClose} dismissRef={dismiss}>
-      <div className="flex flex-col gap-2">
-        <h2 className="font-heading text-[21px] font-bold">Settle up</h2>
-        <p className="text-base leading-[22px] font-normal">
-          {current ? `${headline}. A partial payment is fine.` : "Nothing is outstanding in any currency."}
-        </p>
-      </div>
-      {current ? (
-        <>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <h2 className="font-heading text-[21px] font-bold">Settle up</h2>
+          <p className="text-base leading-[22px] font-normal">
+            {current ? `${headline}. A partial payment is fine.` : "Nothing is outstanding in any currency."}
+          </p>
+        </div>
+        {current ? (
           <form id="settle-payment" className="flex flex-col gap-4" onSubmit={onSubmit}>
             {open.length > 1 ? (
               <div className="flex flex-col gap-1.5">
@@ -970,7 +970,7 @@ function SettleSheet({
                 inputMode={minorExponent(current.currency) === 0 ? "numeric" : "decimal"}
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                className={`${fieldClass} h-16 text-center font-heading text-[38px] leading-[46px] font-semibold tracking-[-0.76px]`}
+                className={`${fieldClass} h-16 py-0 text-center font-heading text-[28px] leading-8 font-semibold`}
               />
             </div>
             {error ? (
@@ -979,13 +979,14 @@ function SettleSheet({
               </p>
             ) : null}
           </form>
-          <Button className={buttonClass} type="submit" form="settle-payment" disabled={busy}>
-            {busy ? "Saving…" : "Record payment"}
-          </Button>
-        </>
-      ) : (
+        ) : null}
+      </div>
+      <div className="flex items-center gap-3">
         <SettleClose />
-      )}
+        <Button className={largeButtonClass} type="submit" form="settle-payment" disabled={busy || !current}>
+          {busy ? "Saving…" : "Record payment"}
+        </Button>
+      </div>
     </Drawer>
   );
 }
@@ -1040,7 +1041,7 @@ function PaymentSheet({
         {confirming ? (
           <Button
             variant="outline"
-            className={`${buttonClass} text-destructive!`}
+            className={`${largeButtonClass} text-destructive!`}
             onClick={() => void remove()}
             disabled={busy}
           >
@@ -1048,7 +1049,7 @@ function PaymentSheet({
             {busy ? "Removing…" : "Delete this payment"}
           </Button>
         ) : (
-          <Button variant="ghost" className="h-12 rounded-full" onClick={() => setConfirming(true)}>
+          <Button variant="ghost" className="h-16 rounded-full text-base" onClick={() => setConfirming(true)}>
             Delete
           </Button>
         )}
@@ -1059,8 +1060,8 @@ function PaymentSheet({
 function SettleClose() {
   const close = useDrawerClose();
   return (
-    <Button className={buttonClass} type="button" onClick={close}>
-      Close
+    <Button type="button" className={largeIconButtonClass} aria-label="Close" onClick={close}>
+      <X className="size-6" />
     </Button>
   );
 }

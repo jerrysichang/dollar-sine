@@ -267,8 +267,15 @@
 }
 .welm-drawer-grab,
 .welm-drawer-edge,
-.welm-drawer-shift {
+.welm-drawer-shift,
+.welm-drawer-foot {
   transform: translateY(var(--drawer-up, 0px));
+}
+.welm-drawer-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
 }
 .welm-drawer-shift {
   display: flex;

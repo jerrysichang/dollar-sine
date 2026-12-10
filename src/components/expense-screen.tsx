@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Selector } from "@/components/selector";
 import { SplitSlider } from "@/components/slider";
-import { buttonClass, cardClass, fieldClass, smallIconButtonClass } from "@/components/welm";
+import { buttonClass, cardClass, fieldClass, largeButtonClass, largeIconButtonClass, smallIconButtonClass } from "@/components/welm";
 import {
   CURRENCIES,
   currencyName,
@@ -129,11 +129,6 @@ export function ExpenseScreen({ expenseId }: { expenseId?: string }) {
   );
 }
 
-
-const ctaButtonClass =
-  "welm-rim welm-cta h-16 flex-1 rounded-full border-0! bg-[var(--button-fill)]! px-6 text-base! font-medium text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0 disabled:shadow-none";
-const ctaIconClass =
-  "welm-rim welm-cta size-16 rounded-full border-0! bg-[var(--button-fill)]! text-foreground! shadow-none hover:bg-[var(--button-fill)]! active:bg-[var(--button-press)]! focus-visible:ring-0";
 
 function dateLabel(iso: string): string {
   const date = new Date(`${iso}T12:00:00`);
@@ -501,10 +496,10 @@ function ExpenseForm({
           </p>
         ) : null}
         <div className="flex items-center gap-3">
-          <Button type="button" className={ctaIconClass} aria-label="Close" onClick={onClose}>
+          <Button type="button" className={largeIconButtonClass} aria-label="Close" onClick={onClose}>
             <X className="size-6" />
           </Button>
-          <Button className={ctaButtonClass} type="submit" disabled={busy}>
+          <Button className={largeButtonClass} type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save"}
           </Button>
         </div>
@@ -574,7 +569,7 @@ function ExpenseForm({
 function BlockedOk() {
   const close = useDrawerClose();
   return (
-    <Button type="button" className={buttonClass} onClick={close}>
+    <Button type="button" className={largeButtonClass} onClick={close}>
       OK
     </Button>
   );

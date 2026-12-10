@@ -320,7 +320,7 @@ export function Drawer({
           <div className="welm-drawer-edge" aria-hidden />
           <div className="welm-drawer-grab" aria-hidden />
           <div className="welm-drawer-shift">{body}</div>
-          {pinned}
+          {pinned ? <div className="welm-drawer-foot">{pinned}</div> : null}
         </div>
       </div>
     </DrawerCloseContext.Provider>,
