@@ -465,7 +465,13 @@ function LedgerScreen({
 
   return (
     <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
-      <PullToRefresh onRefresh={vault.refresh} className="h-0 min-h-0 flex-1 overflow-y-auto pb-6">
+      {historyOpen ? null : (
+        <h1 className="relative z-10 shrink-0 bg-background welm-copy pb-4 font-heading text-[28px] leading-[34px] font-bold">
+          Expenses
+        </h1>
+      )}
+      <div className="relative h-0 min-h-0 flex-1">
+      <PullToRefresh onRefresh={vault.refresh} className="h-full overflow-y-auto pb-6">
       {historyOpen ? (
         <HistoryPanel ledger={ledger} onClose={() => setHistoryOpen(false)} />
       ) : (
@@ -562,6 +568,10 @@ function LedgerScreen({
       )}
 
       </PullToRefresh>
+      {historyOpen ? null : (
+        <div aria-hidden className="page-header-fade pointer-events-none absolute inset-x-0 top-0 z-[2] h-[72px]" />
+      )}
+      </div>
       <div className="relative z-10 shrink-0 bg-background px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <div className="@container relative flex items-end justify-end">
           <AccountMenu
