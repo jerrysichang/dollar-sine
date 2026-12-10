@@ -33,9 +33,21 @@ export function primeAmountKeyboard() {
   amountBridge = bridge;
 }
 
+/** Move the keyboard into the amount field and highlight whatever is there. */
 export function takeAmountKeyboard(field: HTMLInputElement) {
   field.focus({ preventScroll: true });
-  field.select();
+  const end = field.value.length;
+  try {
+    field.setSelectionRange(0, end);
+  } catch {
+    field.select();
+  }
+  if (document.activeElement !== field) return;
+  amountBridge?.remove();
+  amountBridge = null;
+}
+
+export function releaseAmountKeyboard() {
   amountBridge?.remove();
   amountBridge = null;
 }

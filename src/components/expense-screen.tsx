@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
-import { closeExpense, takeAmountKeyboard } from "@/lib/nav";
+import { closeExpense, releaseAmountKeyboard, takeAmountKeyboard } from "@/lib/nav";
 import { useVault } from "@/components/vault-provider";
 import { Drawer, useDrawerClose } from "@/components/drawer";
 import { Button } from "@/components/ui/button";
@@ -202,7 +202,39 @@ function ExpenseForm({
     if (draft.id) return;
     const field = amountRef.current;
     if (!field) return;
-    takeAmountKeyboard(field);
+    const input = field;
+    let placed = false;
+    const place = () => {
+      if (placed || !input.isConnected) return;
+      const sheet = input.closest(".welm-page");
+      const active = document.activeElement;
+      if (sheet && active instanceof HTMLElement && sheet.contains(active) && active !== input) {
+        placed = true;
+        releaseAmountKeyboard();
+        return;
+      }
+      takeAmountKeyboard(input);
+      if (document.activeElement === input) placed = true;
+    };
+    place();
+    const page = input.closest(".welm-page");
+    const restore = () => {
+      if (document.activeElement === input) return;
+      placed = false;
+      place();
+    };
+    const onEnd = (event: Event) => {
+      if (!(event instanceof TransitionEvent)) return;
+      if (event.target !== page || event.propertyName !== "transform") return;
+      restore();
+    };
+    page?.addEventListener("transitionend", onEnd);
+    const timer = window.setTimeout(restore, 450);
+    return () => {
+      page?.removeEventListener("transitionend", onEnd);
+      window.clearTimeout(timer);
+      if (!placed) releaseAmountKeyboard();
+    };
   }, [draft.id]);
 
   const currencies = CURRENCIES.filter((currency) => {
