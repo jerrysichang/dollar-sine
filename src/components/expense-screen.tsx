@@ -463,8 +463,8 @@ function ExpenseForm({
                           <span className="text-sm leading-none">%</span>
                         </span>
                       </div>
-                      <label className="welm-rule-v flex min-w-0 items-center justify-end px-2">
-                        <span className="flex items-center justify-end">
+                      <label className="welm-rule-v flex min-w-0 items-center justify-center px-2">
+                        <span className="flex items-center justify-center">
                           <span className="shrink-0">{currencySymbol(form.currency)}</span>
                           <input
                             name={`txn-share-${personIndex}`}
