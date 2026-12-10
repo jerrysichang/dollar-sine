@@ -317,8 +317,8 @@ function ExpenseForm({
               Amount
             </label>
             <div className="flex min-w-0 items-center justify-end gap-2">
-              <span className="flex items-baseline justify-end">
-                <span className="text-base font-normal">{currencySymbol(form.currency)}</span>
+              <span className="flex items-baseline justify-end font-medium tabular-nums">
+                <span className="text-base">{currencySymbol(form.currency)}</span>
                 <input
                   ref={amountRef}
                   id="txn-amount"
@@ -332,7 +332,7 @@ function ExpenseForm({
                   value={form.amount}
                   onChange={(event) => onTotalChange(event.target.value)}
                   style={{ width: `${Math.min(12, Math.max((form.amount || (minorExponent(form.currency) === 0 ? "0" : "0.00")).length, 1))}ch` }}
-                  className="bg-transparent text-base font-normal text-foreground outline-none placeholder:text-muted-foreground"
+                  className="bg-transparent text-right text-base text-foreground outline-none placeholder:text-muted-foreground"
                 />
               </span>
               <span className="flex shrink-0 items-center gap-1.5">
@@ -425,7 +425,12 @@ function ExpenseForm({
                       data-size={personIndex === 0 ? undefined : "medium"}
                       data-on-card={personIndex === 0 ? undefined : ""}
                     >
-                      <div className="flex items-center justify-center text-2xl">{percent}%</div>
+                      <div className="flex items-center justify-center">
+                        <span className="flex items-baseline text-2xl leading-none">
+                          {percent}
+                          <span className="text-sm leading-none">%</span>
+                        </span>
+                      </div>
                       <label className="welm-rule-v flex min-w-0 items-center justify-end px-2">
                         <span className="flex items-center justify-end">
                           <span className="shrink-0">{currencySymbol(form.currency)}</span>
