@@ -526,39 +526,41 @@ function ExpenseForm({
 
       {drawer === "currency" ? (
         <Drawer label="Currency" onClose={() => setDrawer(null)}>
-          <div className="flex flex-col gap-2">
-            <h2 className="font-heading text-[21px] font-bold">Currency</h2>
-            <p className="text-base leading-[22px] font-normal">This expense stays in the currency you pick.</p>
-          </div>
-          <Input
-            value={currencyQuery}
-            onChange={(event) => setCurrencyQuery(event.target.value)}
-            placeholder="Search"
-            aria-label="Search currencies"
-            className={fieldClass}
-          />
-          <div className="max-h-[min(50dvh,420px)] touch-pan-y overflow-y-auto">
-            {currencies.length === 0 ? (
-              <p className="py-6 text-base text-muted-foreground">No currency matches “{currencyQuery.trim()}”.</p>
-            ) : (
-              currencies.map((currency, index) => {
-                const selected = currency.code === form.currency;
-                return (
-                  <CurrencyChoice
-                    key={currency.code}
-                    selected={selected}
-                    first={index === 0}
-                    onPick={() => chooseCurrency(currency.code)}
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-base">{currency.code}</span>
-                      <span className="block truncate text-sm text-muted-foreground">{currencyName(currency.code)}</span>
-                    </span>
-                    {selected ? <span className="text-sm">Selected</span> : null}
-                  </CurrencyChoice>
-                );
-              })
-            )}
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <h2 className="font-heading text-[21px] font-bold">Currency</h2>
+              <p className="text-base leading-[22px] font-normal">This expense stays in the currency you pick.</p>
+            </div>
+            <Input
+              value={currencyQuery}
+              onChange={(event) => setCurrencyQuery(event.target.value)}
+              placeholder="Search"
+              aria-label="Search currencies"
+              className={fieldClass}
+            />
+            <div className="max-h-[min(50dvh,420px)] touch-pan-y overflow-y-auto">
+              {currencies.length === 0 ? (
+                <p className="py-6 text-base text-muted-foreground">No currency matches “{currencyQuery.trim()}”.</p>
+              ) : (
+                currencies.map((currency, index) => {
+                  const selected = currency.code === form.currency;
+                  return (
+                    <CurrencyChoice
+                      key={currency.code}
+                      selected={selected}
+                      first={index === 0}
+                      onPick={() => chooseCurrency(currency.code)}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-base">{currency.code}</span>
+                        <span className="block truncate text-sm text-muted-foreground">{currencyName(currency.code)}</span>
+                      </span>
+                      {selected ? <span className="text-sm">Selected</span> : null}
+                    </CurrencyChoice>
+                  );
+                })
+              )}
+            </div>
           </div>
         </Drawer>
       ) : null}

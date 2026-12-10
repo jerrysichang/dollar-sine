@@ -265,10 +265,11 @@
   transform: translateY(calc(var(--drawer-up, 0px) + 32px));
   pointer-events: none;
 }
+/* The sheet body rubber-bands upward. The bottom actions stay put, then ride
+   the panel itself when the sheet is pulled down. */
 .welm-drawer-grab,
 .welm-drawer-edge,
-.welm-drawer-shift,
-.welm-drawer-foot {
+.welm-drawer-shift {
   transform: translateY(var(--drawer-up, 0px));
 }
 .welm-drawer-foot {
