@@ -466,7 +466,7 @@ function LedgerScreen({
   return (
     <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
       {historyOpen ? null : (
-        <h1 className="relative z-10 shrink-0 bg-background welm-copy pb-4 font-heading text-[28px] leading-[34px] font-bold">
+        <h1 className="relative z-10 shrink-0 bg-background welm-copy pb-6 font-heading text-[28px] leading-[34px] font-bold">
           Expenses
         </h1>
       )}
@@ -475,7 +475,7 @@ function LedgerScreen({
       {historyOpen ? (
         <HistoryPanel ledger={ledger} onClose={() => setHistoryOpen(false)} />
       ) : (
-      <div className="pt-[72px]">
+      <>
       {phoneCopyAt ? (
         <p className="welm-copy mb-4 text-sm leading-[18px] font-medium text-muted-foreground">
           This is the copy saved on this phone at {savedWhen(phoneCopyAt)}. The live tab didn’t load, so nothing here
@@ -564,12 +564,12 @@ function LedgerScreen({
           </div>
         )}
       </section>
-      </div>
+      </>
       )}
 
       </PullToRefresh>
       {historyOpen ? null : (
-        <div aria-hidden className="page-header-fade pointer-events-none absolute inset-x-0 top-0 z-[2] h-[72px]" />
+        <div aria-hidden className="page-header-fade pointer-events-none absolute inset-x-0 top-0 z-[2] h-4" />
       )}
       </div>
       <div className="relative z-10 shrink-0 bg-background px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
