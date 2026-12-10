@@ -475,7 +475,7 @@ function LedgerScreen({
       {historyOpen ? (
         <HistoryPanel ledger={ledger} onClose={() => setHistoryOpen(false)} />
       ) : (
-      <div className="pt-16">
+      <div className="pt-[72px]">
       {phoneCopyAt ? (
         <p className="welm-copy mb-4 text-sm leading-[18px] font-medium text-muted-foreground">
           This is the copy saved on this phone at {savedWhen(phoneCopyAt)}. The live tab didn’t load, so nothing here
