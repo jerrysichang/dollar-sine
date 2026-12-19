@@ -15,7 +15,7 @@ import {
   currencyName,
   isCurrency,
   minorExponent,
-  formatDecimalEntry,
+  formatDollarEntry,
   minorToInput,
   parseMinor,
   todayIso,
@@ -316,7 +316,7 @@ function ExpenseForm({
   }
 
   function onTotalChange(text: string) {
-    text = formatDecimalEntry(form.amount, text, form.currency);
+    text = formatDollarEntry(text, form.currency);
     const next = parseMinor(text, form.currency);
     let firstShareMinor = form.firstShareMinor;
     let percent = form.percent;
@@ -331,13 +331,7 @@ function ExpenseForm({
   }
 
   function onShareChange(personId: string, text: string) {
-    const shownShare = split?.find((row) => row.personId === personId)?.shareCents;
-    const previous = shareDraft?.id === personId
-      ? shareDraft.text
-      : shownShare == null
-        ? ""
-        : minorToInput(shownShare, form.currency);
-    text = formatDecimalEntry(previous, text, form.currency);
+    text = formatDollarEntry(text, form.currency);
     setShareDraft({ id: personId, text });
     if (!first || !second || amountMinor == null) return;
     const parsed = parseMinor(text, form.currency, true);
@@ -463,7 +457,9 @@ function ExpenseForm({
               return (
                 <div
                   key={person.id}
-                  className={`${personIndex === 0 ? "" : "welm-rule"} grid h-14 grid-cols-[minmax(0,1fr)_3.25rem_minmax(5.5rem,auto)] items-center gap-3 px-4`}
+                  className={`${personIndex === 0 ? "" : "welm-rule"} grid h-14 grid-cols-[minmax(0,1fr)_3.25rem_minmax(5.5rem,auto)] items-center gap-3 px-4 ${
+                    person.id === ledger.me.id ? "bg-[var(--selector-track-medium)] dark:bg-[var(--selector-track-recessed)]" : ""
+                  }`}
                 >
                   <span className="truncate text-base font-medium">
                     {person.id === ledger.me.id ? "You" : person.name}
@@ -514,7 +510,7 @@ function ExpenseForm({
         ) : null}
 
         {form.id ? (
-          <div className="mt-8 flex justify-center">
+          <div className="mt-8 flex justify-start">
             <Button
               type="button"
               className={buttonClass}
@@ -524,7 +520,7 @@ function ExpenseForm({
               }}
               disabled={busy}
             >
-              {busy ? "Removing…" : confirming ? "Delete this expense" : "Delete"}
+              {busy ? "Removing…" : confirming ? "Delete this expense" : "Delete expense"}
             </Button>
           </div>
         ) : null}

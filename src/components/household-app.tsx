@@ -12,7 +12,7 @@ import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, largeBut
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatDecimalEntry, formatMoney, formatSigned, minorExponent, minorToInput, parseMinor } from "@/lib/money";
+import { formatDollarEntry, formatMoney, formatSigned, minorExponent, minorToInput, parseMinor } from "@/lib/money";
 import { expenseEffect, settlementEffect } from "@/lib/split";
 
 type Person = { id: string; name: string; sortOrder: number };
@@ -988,7 +988,7 @@ function SettleSheet({
                 id="settle-amount"
                 inputMode={minorExponent(current.currency) === 0 ? "numeric" : "decimal"}
                 value={amount}
-                onChange={(event) => setAmount(formatDecimalEntry(amount, event.target.value, current.currency))}
+                onChange={(event) => setAmount(formatDollarEntry(event.target.value, current.currency))}
                 className={`${fieldClass} h-16 py-0 text-center font-heading text-[28px] leading-8 font-semibold`}
               />
             </div>

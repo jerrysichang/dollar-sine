@@ -86,24 +86,28 @@ export function parseMinor(input: string, currency: string, allowZero = false): 
 }
 
 /**
- * Cash-register entry. Digits fill in from the right, so 1 is 0.01, 12 is 0.12,
- * and 123 is 1.23. Deleting a digit shifts the rest back. Whole-unit currencies
- * keep the digits and drop any decimal point.
+ * Dollar entry. Digits stay in the units place, so 12 is 12 and cents need a
+ * typed decimal point. Extra decimal places are dropped. Whole-unit currencies
+ * keep digits only.
  */
-export function formatDecimalEntry(previous: string, next: string, currency: string): string {
+export function formatDollarEntry(next: string, currency: string): string {
   const exponent = minorExponent(currency);
-  const prevDigits = previous.replace(/\D/g, "").replace(/^0+/, "");
-  let digits = next.replace(/\D/g, "").replace(/^0+/, "");
-  if (next !== previous && digits === prevDigits && next.length < previous.length) {
-    digits = prevDigits.slice(0, -1);
+  if (exponent === 0) return next.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  let cleaned = next.replace(/[^\d.]/g, "");
+  const dot = cleaned.indexOf(".");
+  if (dot !== -1) {
+    const whole = cleaned.slice(0, dot).replace(/\./g, "");
+    const fraction = cleaned.slice(dot + 1).replace(/\./g, "").slice(0, exponent);
+    cleaned = `${whole}.${fraction}`;
   }
-  if (exponent === 0) return digits;
-  if (!digits) return "";
-  const maxDigits = String(MAX_MAJOR).replace(/\D/g, "").length + exponent;
-  if (digits.length > maxDigits) digits = digits.slice(0, maxDigits);
-  const padded = digits.padStart(exponent + 1, "0");
-  const whole = String(Number(padded.slice(0, -exponent)));
-  return `${whole}.${padded.slice(-exponent)}`;
+  if (cleaned === "" || cleaned === ".") return cleaned === "." ? "0." : "";
+  const [whole, fraction] = cleaned.split(".");
+  const normalized = (whole.replace(/^0+(?=\d)/, "") || "0") + (fraction == null ? "" : `.${fraction}`);
+  const candidate = normalized.endsWith(".") ? normalized.slice(0, -1) : normalized;
+  if (candidate !== "" && parseMinor(candidate, currency, true) == null && Number(candidate) > MAX_MAJOR) {
+    return formatDollarEntry(next.slice(0, -1), currency);
+  }
+  return normalized;
 }
 
 export function minorToInput(minor: number, currency: string): string {
