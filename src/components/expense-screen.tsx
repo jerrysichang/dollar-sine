@@ -457,9 +457,7 @@ function ExpenseForm({
               return (
                 <div
                   key={person.id}
-                  className={`${personIndex === 0 ? "" : "welm-rule"} grid h-14 grid-cols-[minmax(0,1fr)_3.25rem_minmax(5.5rem,auto)] items-center gap-3 px-4 ${
-                    person.id === ledger.me.id ? "bg-[var(--selector-track-medium)] dark:bg-[var(--selector-track-recessed)]" : ""
-                  }`}
+                  className={`${personIndex === 0 ? "" : "welm-rule"} grid h-14 grid-cols-[minmax(0,1fr)_3.25rem_minmax(5.5rem,auto)] items-center gap-3 px-4`}
                 >
                   <span className="truncate text-base font-medium">
                     {person.id === ledger.me.id ? "You" : person.name}

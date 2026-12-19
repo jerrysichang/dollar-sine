@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { ChevronRight, History, LogOut, Menu, Moon, Plus, Receipt, Search, Sun, Trash2, X } from "lucide-react";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { openExpense, primeAmountKeyboard } from "@/lib/nav";
@@ -366,6 +367,11 @@ function AccountMenu({
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -376,17 +382,21 @@ function AccountMenu({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
+  const scrim = (
+    <button
+      type="button"
+      className={`fab-scrim fixed inset-0 z-40 bg-[var(--overlay)] ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      aria-label="Close menu"
+      aria-hidden={!open}
+      tabIndex={open ? 0 : -1}
+      onClick={() => setOpen(false)}
+    />
+  );
+
   return (
     <>
-      <button
-        type="button"
-        className={`fab-scrim fixed inset-0 z-40 bg-[var(--overlay)] ${open ? "opacity-100" : "pointer-events-none opacity-0"}`}
-        aria-label="Close menu"
-        aria-hidden={!open}
-        tabIndex={open ? 0 : -1}
-        onClick={() => setOpen(false)}
-      />
-      <div data-open={open} className="fab-menu welm-rim welm-floating border-0 bg-[var(--button-fill)] text-foreground">
+      {mounted ? createPortal(scrim, document.body) : null}
+      <div data-open={open} className="fab-menu pointer-events-auto welm-rim welm-floating border-0 bg-[var(--button-fill)] text-foreground">
         <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
           <div className="fab-menu-panel flex flex-col" aria-hidden={!open}>
             <p className="flex h-16 items-center px-4 text-base font-medium">Signed in as you</p>
@@ -581,17 +591,19 @@ function LedgerScreen({
 
       </PullToRefresh>
       </div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-        <div className="@container pointer-events-auto relative flex items-end justify-end">
-          <AccountMenu
-            dark={dark}
-            onToggleTheme={onToggleTheme}
-            onHistory={() => setHistoryOpen(true)}
-            onSignOut={() => void signOut()}
-          />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+        <div className="pointer-events-none relative flex items-end justify-end">
+          <div className="@container pointer-events-none absolute inset-x-0 bottom-0 z-50">
+            <AccountMenu
+              dark={dark}
+              onToggleTheme={onToggleTheme}
+              onHistory={() => setHistoryOpen(true)}
+              onSignOut={() => void signOut()}
+            />
+          </div>
           <Button
             size="icon"
-            className={fabClass}
+            className={`${fabClass} pointer-events-auto relative z-10`}
             aria-label="Add expense"
             onClick={() => {
               primeAmountKeyboard();
