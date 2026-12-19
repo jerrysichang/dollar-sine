@@ -15,6 +15,7 @@ import {
   currencyName,
   isCurrency,
   minorExponent,
+  formatDecimalEntry,
   minorToInput,
   parseMinor,
   todayIso,
@@ -216,10 +217,14 @@ function ExpenseForm({
       takeAmountKeyboard(input);
       if (document.activeElement === input) placed = true;
     };
-    place();
+    // Keep the tap-primed keyboard on the bridge until the page is on screen.
+    // Focusing the amount field while the page is still off to the side drops the keyboard on iOS.
     const page = input.closest(".welm-page");
     const restore = () => {
-      if (document.activeElement === input) return;
+      if (document.activeElement === input) {
+        placed = true;
+        return;
+      }
       placed = false;
       place();
     };
@@ -229,7 +234,8 @@ function ExpenseForm({
       restore();
     };
     page?.addEventListener("transitionend", onEnd);
-    const timer = window.setTimeout(restore, 450);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(restore, reduce ? 0 : 450);
     return () => {
       page?.removeEventListener("transitionend", onEnd);
       window.clearTimeout(timer);
@@ -310,6 +316,7 @@ function ExpenseForm({
   }
 
   function onTotalChange(text: string) {
+    text = formatDecimalEntry(form.amount, text, form.currency);
     const next = parseMinor(text, form.currency);
     let firstShareMinor = form.firstShareMinor;
     let percent = form.percent;
@@ -324,6 +331,13 @@ function ExpenseForm({
   }
 
   function onShareChange(personId: string, text: string) {
+    const shownShare = split?.find((row) => row.personId === personId)?.shareCents;
+    const previous = shareDraft?.id === personId
+      ? shareDraft.text
+      : shownShare == null
+        ? ""
+        : minorToInput(shownShare, form.currency);
+    text = formatDecimalEntry(previous, text, form.currency);
     setShareDraft({ id: personId, text });
     if (!first || !second || amountMinor == null) return;
     const parsed = parseMinor(text, form.currency, true);

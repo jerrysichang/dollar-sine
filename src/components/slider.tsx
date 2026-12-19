@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 const INSET = 4;
 const STOPS = [0, 20, 25, 33, 40, 50, 60, 66, 75, 80, 100];
@@ -34,6 +34,10 @@ export function SplitSlider({
   const trackRef = useRef<HTMLDivElement>(null);
   const [holding, setHolding] = useState(false);
   const shown = Math.max(0, Math.min(100, Number.isFinite(value) ? value : 0));
+  const lastStop = useRef(shown);
+  useEffect(() => {
+    lastStop.current = shown;
+  }, [shown]);
 
   function percentAt(clientX: number): number {
     const rect = trackRef.current?.getBoundingClientRect();
@@ -44,15 +48,25 @@ export function SplitSlider({
     return nearestStop((along / travel) * 100);
   }
 
+  function choose(next: number) {
+    if (next !== lastStop.current) {
+      lastStop.current = next;
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+        navigator.vibrate(12);
+      }
+    }
+    onChange(next);
+  }
+
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
     setHolding(true);
-    onChange(percentAt(event.clientX));
+    choose(percentAt(event.clientX));
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-    onChange(percentAt(event.clientX));
+    choose(percentAt(event.clientX));
   }
 
   function onPointerUp() {
@@ -62,16 +76,16 @@ export function SplitSlider({
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowRight" || event.key === "ArrowUp") {
       event.preventDefault();
-      onChange(stepStop(shown, 1));
+      choose(stepStop(shown, 1));
     } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
       event.preventDefault();
-      onChange(stepStop(shown, -1));
+      choose(stepStop(shown, -1));
     } else if (event.key === "Home") {
       event.preventDefault();
-      onChange(0);
+      choose(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      onChange(100);
+      choose(100);
     }
   }
 

@@ -12,7 +12,7 @@ import { buttonClass, cardClass, fabClass, fieldClass, iconButtonClass, largeBut
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatMoney, formatSigned, minorExponent, minorToInput, parseMinor } from "@/lib/money";
+import { formatDecimalEntry, formatMoney, formatSigned, minorExponent, minorToInput, parseMinor } from "@/lib/money";
 import { expenseEffect, settlementEffect } from "@/lib/split";
 
 type Person = { id: string; name: string; sortOrder: number };
@@ -464,14 +464,14 @@ function LedgerScreen({
   }
 
   return (
-    <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="relative flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
       {historyOpen ? null : (
         <h1 className="relative z-10 shrink-0 bg-background welm-copy pb-6 font-heading text-[28px] leading-[34px] font-bold">
           Expenses
         </h1>
       )}
       <div className="relative h-0 min-h-0 flex-1">
-      <PullToRefresh onRefresh={vault.refresh} className="h-full overflow-y-auto pb-6">
+      <PullToRefresh onRefresh={vault.refresh} className="h-full overflow-y-auto pb-[calc(7rem+env(safe-area-inset-bottom))]">
       {historyOpen ? (
         <HistoryPanel ledger={ledger} onClose={() => setHistoryOpen(false)} />
       ) : (
@@ -524,14 +524,26 @@ function LedgerScreen({
         </Button>
       </div>
       {searching ? (
-        <Input
-          autoFocus
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Name, person, or currency"
-          aria-label="Search transactions"
-          className={`${fieldClass} mb-3`}
-        />
+        <div className="relative mb-3">
+          <Input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Name, person, or currency"
+            aria-label="Search transactions"
+            className={`${fieldClass} ${query ? "pr-12" : ""}`}
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear search"
+              className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-foreground"
+              onClick={() => setQuery("")}
+            >
+              <X className="size-4" />
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       <section className="flex flex-col pb-2">
@@ -569,8 +581,8 @@ function LedgerScreen({
 
       </PullToRefresh>
       </div>
-      <div className="relative z-10 shrink-0 bg-background px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-        <div className="@container relative flex items-end justify-end">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 px-2 pt-2 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+        <div className="@container pointer-events-auto relative flex items-end justify-end">
           <AccountMenu
             dark={dark}
             onToggleTheme={onToggleTheme}
@@ -976,7 +988,7 @@ function SettleSheet({
                 id="settle-amount"
                 inputMode={minorExponent(current.currency) === 0 ? "numeric" : "decimal"}
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
+                onChange={(event) => setAmount(formatDecimalEntry(amount, event.target.value, current.currency))}
                 className={`${fieldClass} h-16 py-0 text-center font-heading text-[28px] leading-8 font-semibold`}
               />
             </div>

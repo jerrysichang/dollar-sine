@@ -85,6 +85,27 @@ export function parseMinor(input: string, currency: string, allowZero = false): 
   return minor;
 }
 
+/**
+ * Cash-register entry. Digits fill in from the right, so 1 is 0.01, 12 is 0.12,
+ * and 123 is 1.23. Deleting a digit shifts the rest back. Whole-unit currencies
+ * keep the digits and drop any decimal point.
+ */
+export function formatDecimalEntry(previous: string, next: string, currency: string): string {
+  const exponent = minorExponent(currency);
+  const prevDigits = previous.replace(/\D/g, "").replace(/^0+/, "");
+  let digits = next.replace(/\D/g, "").replace(/^0+/, "");
+  if (next !== previous && digits === prevDigits && next.length < previous.length) {
+    digits = prevDigits.slice(0, -1);
+  }
+  if (exponent === 0) return digits;
+  if (!digits) return "";
+  const maxDigits = String(MAX_MAJOR).replace(/\D/g, "").length + exponent;
+  if (digits.length > maxDigits) digits = digits.slice(0, maxDigits);
+  const padded = digits.padStart(exponent + 1, "0");
+  const whole = String(Number(padded.slice(0, -exponent)));
+  return `${whole}.${padded.slice(-exponent)}`;
+}
+
 export function minorToInput(minor: number, currency: string): string {
   const digits = minorExponent(currency);
   const scale = 10 ** digits;

@@ -27,7 +27,8 @@ export function primeAmountKeyboard() {
   bridge.inputMode = "decimal";
   bridge.setAttribute("aria-hidden", "true");
   bridge.tabIndex = -1;
-  bridge.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;";
+  // iOS will not keep the keyboard for a fully transparent field, so the bridge stays barely visible.
+  bridge.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;font-size:16px;border:0;padding:0;";
   document.body.appendChild(bridge);
   bridge.focus();
   amountBridge = bridge;
